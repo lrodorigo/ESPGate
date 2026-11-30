@@ -2,8 +2,16 @@
 .history/
 *-backups/
 _autosave-*
+__pycache__/
+*.pyc
 fp-info-cache
 ~*.lck
 *.kicad_prl
 .DS_Store
 Thumbs.db
+
+# Firmware
+firmware/.venv/
+firmware/.esphome/
+firmware/secrets.yaml
+firmware/test/build/

@@ -1,0 +1,88 @@
+#pragma once
+// Pure C++ gate state machine (sliding gate, single motor). No ESPHome/Arduino dependencies.
+#include <cstdint>
+
+namespace gate_fsm {
+
+enum class PhotoMode : uint8_t { IGNORE, BLOCK, REVERSE };
+enum class State : uint8_t { UNKNOWN, CLOSED, OPEN, OPENING, CLOSING, STOPPED };
+enum class Dir : uint8_t { NONE, OPEN, CLOSE };
+enum class Cmd : uint8_t { OPEN, CLOSE, STOP, TOGGLE };
+enum class Phase : uint8_t {
+  IDLE,
+  PREFLASH,    // lamp on, relays untouched
+  DIR_WAIT,    // waiting for L and N to have been open >= dir_settle_ms, then DIR is set
+  DIR_SETTLE,  // DIR moved, waiting dir_settle_ms
+  START_L,     // L closed, N still open, waiting l_to_n_ms
+  RUNNING,     // L and N closed
+  STOP_N,      // N opened, waiting l_to_n_ms before opening L
+};
+
+struct Config {
+  uint32_t dir_settle_ms = 500;
+  uint32_t l_to_n_ms = 50;
+  uint32_t preflash_ms = 3000;
+  uint32_t open_ms = 25000;
+  uint32_t close_ms = 25000;
+  uint32_t travel_margin_ms = 3000;
+  uint32_t auto_close_ms = 0;  // 0 = disabled
+  PhotoMode photo_closing = PhotoMode::REVERSE;
+  PhotoMode photo_opening = PhotoMode::BLOCK;
+};
+
+struct Inputs {
+  bool photo1 = false;  // true = beam interrupted
+  bool photo2 = false;
+  bool limit_open = false;  // true = limit reached
+  bool limit_close = false;
+};
+
+struct Outputs {
+  bool pwr = false;       // L enable relay
+  bool dir_open = false;  // DIR relay: true = opening direction
+  bool n = false;         // neutral relay (the only one that switches under load)
+  bool lamp = false;
+};
+
+class GateLogic {
+ public:
+  explicit GateLogic(uint32_t now_ms, Config cfg = {}) : cfg_(cfg), last_off_(now_ms) {}
+
+  void set_config(const Config &cfg) { cfg_ = cfg; }
+  void command(Cmd cmd, uint32_t now_ms, const Inputs &in);
+  void tick(uint32_t now_ms, const Inputs &in);
+
+  const Outputs &outputs() const { return out_; }
+  State state() const { return state_; }
+  Phase phase() const { return phase_; }
+  bool timeout_fault() const { return timeout_fault_; }
+
+ private:
+  bool photo_active(const Inputs &in) const { return in.photo1 || in.photo2; }
+  PhotoMode photo_mode(Dir d) const { return d == Dir::CLOSE ? cfg_.photo_closing : cfg_.photo_opening; }
+  bool close_blocked(const Inputs &in) const {
+    return cfg_.photo_closing != PhotoMode::IGNORE && photo_active(in);
+  }
+  void request_move(Dir d, uint32_t now, const Inputs &in);
+  void begin_stop(State next, uint32_t now);
+  void finish_stop(uint32_t now);
+  void start_preflash(uint32_t now);
+  void update_idle_state(uint32_t now, const Inputs &in);
+
+  Config cfg_;
+  Outputs out_;
+  State state_ = State::UNKNOWN;
+  Phase phase_ = Phase::IDLE;
+  Dir dir_ = Dir::NONE;       // current/target direction
+  Dir last_dir_ = Dir::NONE;  // last direction actually driven
+  Dir pending_ = Dir::NONE;   // move to start once the motor is fully stopped
+  State stop_state_ = State::STOPPED;
+  uint32_t phase_start_ = 0;
+  uint32_t last_off_;  // when L and N were last both open (boot counts as "just opened")
+  uint32_t auto_close_at_ = 0;
+  bool auto_close_armed_ = false;
+  bool timeout_fault_ = false;
+  bool prev_photo_ = false;
+};
+
+}  // namespace gate_fsm

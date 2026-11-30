@@ -1,0 +1,97 @@
+import esphome.codegen as cg
+from esphome.components import binary_sensor, cover, output
+import esphome.config_validation as cv
+from esphome.const import CONF_CLOSE_DURATION, CONF_OPEN_DURATION
+
+from . import gate_ns
+
+AUTO_LOAD = ["binary_sensor", "output"]
+
+GateController = gate_ns.class_("GateController", cover.Cover, cg.Component)
+
+CONF_PWR_OUTPUT = "pwr_output"
+CONF_DIR_OUTPUT = "dir_output"
+CONF_NEUTRAL_OUTPUT = "neutral_output"
+CONF_LAMP_OUTPUT = "lamp_output"
+CONF_PHOTO1 = "photo1"
+CONF_PHOTO2 = "photo2"
+CONF_LIMIT_OPEN = "limit_open"
+CONF_LIMIT_CLOSE = "limit_close"
+CONF_BUTTON = "button"
+CONF_TRAVEL_MARGIN = "travel_margin"
+CONF_PREFLASH = "preflash"
+CONF_AUTO_CLOSE = "auto_close"
+CONF_LAMP_BLINK = "lamp_blink"
+CONF_DIR_SETTLE = "dir_settle"
+CONF_L_TO_N_DELAY = "l_to_n_delay"
+CONF_PHOTO_CLOSING = "photo_closing"
+CONF_PHOTO_OPENING = "photo_opening"
+
+# Must match gate::PhotoMode in gate_logic.h
+PHOTO_MODES = {"ignore": 0, "block": 1, "reverse": 2}
+
+ms = cv.positive_time_period_milliseconds
+
+CONFIG_SCHEMA = (
+    cover.cover_schema(GateController)
+    .extend(
+        {
+            cv.Required(CONF_PWR_OUTPUT): cv.use_id(output.BinaryOutput),
+            cv.Required(CONF_DIR_OUTPUT): cv.use_id(output.BinaryOutput),
+            cv.Required(CONF_NEUTRAL_OUTPUT): cv.use_id(output.BinaryOutput),
+            cv.Optional(CONF_LAMP_OUTPUT): cv.use_id(output.BinaryOutput),
+            cv.Required(CONF_LIMIT_OPEN): cv.use_id(binary_sensor.BinarySensor),
+            cv.Required(CONF_LIMIT_CLOSE): cv.use_id(binary_sensor.BinarySensor),
+            cv.Optional(CONF_PHOTO1): cv.use_id(binary_sensor.BinarySensor),
+            cv.Optional(CONF_PHOTO2): cv.use_id(binary_sensor.BinarySensor),
+            cv.Optional(CONF_BUTTON): cv.use_id(binary_sensor.BinarySensor),
+            cv.Required(CONF_OPEN_DURATION): ms,
+            cv.Required(CONF_CLOSE_DURATION): ms,
+            cv.Optional(CONF_TRAVEL_MARGIN, default="3s"): ms,
+            cv.Optional(CONF_PREFLASH, default="3s"): ms,
+            cv.Optional(CONF_AUTO_CLOSE, default="0s"): ms,
+            cv.Optional(CONF_LAMP_BLINK, default="0s"): ms,  # 0 = steady
+            cv.Optional(CONF_DIR_SETTLE, default="500ms"): cv.All(
+                ms, cv.Range(min=cv.TimePeriod(milliseconds=500))
+            ),
+            cv.Optional(CONF_L_TO_N_DELAY, default="50ms"): ms,
+            cv.Optional(CONF_PHOTO_CLOSING, default="reverse"): cv.one_of(
+                *PHOTO_MODES, lower=True
+            ),
+            cv.Optional(CONF_PHOTO_OPENING, default="block"): cv.one_of(
+                *PHOTO_MODES, lower=True
+            ),
+        }
+    )
+    .extend(cv.COMPONENT_SCHEMA)
+)
+
+
+async def to_code(config):
+    var = await cover.new_cover(config)
+    await cg.register_component(var, config)
+
+    for key, setter in (
+        (CONF_PWR_OUTPUT, var.set_pwr_output),
+        (CONF_DIR_OUTPUT, var.set_dir_output),
+        (CONF_NEUTRAL_OUTPUT, var.set_neutral_output),
+        (CONF_LAMP_OUTPUT, var.set_lamp_output),
+        (CONF_PHOTO1, var.set_photo1),
+        (CONF_PHOTO2, var.set_photo2),
+        (CONF_LIMIT_OPEN, var.set_limit_open),
+        (CONF_LIMIT_CLOSE, var.set_limit_close),
+        (CONF_BUTTON, var.set_button),
+    ):
+        if key in config:
+            cg.add(setter(await cg.get_variable(config[key])))
+
+    cg.add(var.set_open_duration(config[CONF_OPEN_DURATION]))
+    cg.add(var.set_close_duration(config[CONF_CLOSE_DURATION]))
+    cg.add(var.set_travel_margin(config[CONF_TRAVEL_MARGIN]))
+    cg.add(var.set_preflash(config[CONF_PREFLASH]))
+    cg.add(var.set_auto_close(config[CONF_AUTO_CLOSE]))
+    cg.add(var.set_lamp_blink(config[CONF_LAMP_BLINK]))
+    cg.add(var.set_dir_settle(config[CONF_DIR_SETTLE]))
+    cg.add(var.set_l_to_n_delay(config[CONF_L_TO_N_DELAY]))
+    cg.add(var.set_photo_closing(PHOTO_MODES[config[CONF_PHOTO_CLOSING]]))
+    cg.add(var.set_photo_opening(PHOTO_MODES[config[CONF_PHOTO_OPENING]]))

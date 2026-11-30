@@ -1,0 +1,103 @@
+substitutions:
+  name: espgate
+
+esphome:
+  name: ${name}
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  framework:
+    type: esp-idf
+
+logger:
+  level: DEBUG
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "ESPGate Fallback"
+
+captive_portal:
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [gate_controller]
+
+# Relays (active HIGH). Only the gate_controller drives them: not exposed to Home Assistant.
+output:
+  - platform: gpio
+    id: relay_pwr   # L enable
+    pin: GPIO16
+  - platform: gpio
+    id: relay_dir   # HIGH = opening direction. If the wiring is the opposite, add "inverted: true" on the pin.
+    pin: GPIO7
+  - platform: gpio
+    id: relay_n1    # neutral (the only relay that switches under load)
+    pin: GPIO15
+  - platform: gpio
+    id: relay_lamp  # flasher SSR
+    pin: GPIO6
+  - platform: gpio
+    id: status_led
+    pin: GPIO4
+
+# Optocoupled inputs (active LOW), debounced.
+binary_sensor:
+  - platform: gpio
+    id: photo1
+    name: "Photocell 1"
+    pin: {number: GPIO9, inverted: true}
+    filters: [{delayed_on_off: 30ms}]
+  - platform: gpio
+    id: photo2
+    name: "Photocell 2"
+    pin: {number: GPIO10, inverted: true}
+    filters: [{delayed_on_off: 30ms}]
+  - platform: gpio
+    id: limit_open
+    name: "Limit open"
+    pin: {number: GPIO12, inverted: true}
+    filters: [{delayed_on_off: 30ms}]
+  - platform: gpio
+    id: limit_close
+    name: "Limit close"
+    pin: {number: GPIO11, inverted: true}
+    filters: [{delayed_on_off: 30ms}]
+  - platform: gpio
+    id: button1
+    name: "Button 1"
+    pin: {number: GPIO38, inverted: true}
+    filters: [{delayed_on_off: 40ms}]
+
+cover:
+  - platform: gate_controller
+    name: "Gate"
+    id: gate
+    pwr_output: relay_pwr
+    dir_output: relay_dir
+    neutral_output: relay_n1
+    lamp_output: relay_lamp
+    limit_open: limit_open
+    limit_close: limit_close
+    photo1: photo1
+    photo2: photo2
+    button: button1
+    open_duration: 25s
+    close_duration: 25s
+    preflash: 3s
+    lamp_blink: 500ms    # on/off half-period driven by firmware; 0s = steady (flasher with built-in blink)
+    auto_close: 0s       # e.g. 60s to enable
+    photo_closing: reverse
+    photo_opening: block
