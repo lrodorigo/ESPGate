@@ -1,0 +1,47 @@
+substitutions:
+  name: espgate
+
+esphome:
+  name: ${name}
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+
+logger:
+  level: DEBUG
+  hardware_uart: UART0
+
+# Without credentials the device starts the AP; configure the Wi-Fi from the captive portal.
+wifi:
+  power_save_mode: none
+  ap:
+    ssid: "ESPGate"
+    password: !secret ap_password
+
+captive_portal:
+
+ota:
+  - platform: esphome
+
+output:
+  - platform: gpio
+    id: status_led
+    pin: GPIO4   # ESP_LED_GR, active HIGH
+
+# Wi-Fi connected: solid on. Not connected (AP / captive portal): regular 1 Hz blink.
+interval:
+  - interval: 500ms
+    then:
+      - if:
+          condition:
+            wifi.connected:
+          then:
+            - output.turn_on: status_led
+          else:
+            - output.turn_on: status_led
+            - delay: 250ms
+            - output.turn_off: status_led

@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1419">
+<title>ESPGate</title>
+<style>
+:root{--bg:#0f1419;--card:#18202a;--line:#263241;--txt:#e6edf3;--mut:#8b9bb0;--acc:#3b9eff;--ok:#2ecc71;--warn:#f5a623;--err:#ff5d5d;--r:14px}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:16px;max-width:560px;margin:auto}
+header{display:flex;align-items:center;gap:10px;margin:4px 0 16px}
+header h1{font-size:20px;flex:1;letter-spacing:.3px}
+header small{color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mut);margin-bottom:12px;font-weight:600}
+.badge{display:inline-flex;align-items:center;gap:8px;font-size:22px;font-weight:600}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--mut)}
+.s-open .dot,.s-closed .dot{background:var(--ok)}
+.s-opening .dot,.s-closing .dot{background:var(--acc);animation:p 1s infinite}
+.s-stopped .dot,.s-unknown .dot{background:var(--warn)}
+@keyframes p{50%{opacity:.3}}
+details.card summary{cursor:pointer;font-size:12px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mut);font-weight:600;list-style:none}
+details.card summary::after{content:"▾";float:right}
+details.card[open] summary::after{content:"▴"}
+.diag h3{font-size:12px;color:var(--mut);font-weight:600;margin:14px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.led{display:flex;align-items:center;gap:8px;background:#0f1419;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--mut)}
+.led i{width:10px;height:10px;border-radius:50%;background:#2a3544;flex:none}
+.led.on{color:var(--txt);border-color:#3b9eff66}
+.led.on i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.led.out.on i{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+.btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:14px}
+button{font:inherit;color:var(--txt);background:#212c3a;border:1px solid var(--line);border-radius:10px;padding:12px 8px;cursor:pointer}
+button:active{transform:scale(.97)}
+button.stop{background:#3a2a1c;border-color:#5b3d1d}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;width:100%;padding:14px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0;padding-top:0}
+.row label{flex:1}
+.row small{display:block;color:var(--mut);font-size:12px}
+.seg{display:inline-flex;background:#0f1419;border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg input{display:none}
+.seg label{padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--mut);font-size:14px;flex:none}
+.seg input:checked+label{background:var(--acc);color:#fff}
+.num{display:inline-flex;align-items:center;gap:6px}
+.num input{width:78px;background:#0f1419;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 8px;font:inherit;text-align:right}
+.num input:focus{outline:2px solid var(--acc);border-color:transparent}
+.num span{color:var(--mut);font-size:13px;width:18px}
+.sw{position:relative;width:46px;height:26px;flex:none}
+.sw input{display:none}
+.sw i{position:absolute;inset:0;background:#2a3544;border-radius:99px;transition:.2s;cursor:pointer}
+.sw i:after{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+i{background:var(--acc)}
+.sw input:checked+i:after{transform:translateX(20px)}
+.hide{display:none!important}
+.wifi{display:flex;align-items:center;gap:6px;color:var(--mut);text-decoration:none;font-size:12px}
+.wifi svg{width:26px;height:26px}
+.wifi .b{fill:#2a3544}
+.wifi.l1 .b:nth-of-type(-n+1),.wifi.l2 .b:nth-of-type(-n+2),.wifi.l3 .b:nth-of-type(-n+3),.wifi.l4 .b{fill:var(--ok)}
+.wifi.l1 .b:nth-of-type(-n+1),.wifi.l2 .b:nth-of-type(-n+2){fill:var(--warn)}
+.wifi.off .x{display:block}.wifi .x{display:none;stroke:var(--err);stroke-width:2}
+ol.wiz{margin:0 0 4px 18px;color:var(--mut);font-size:13px;line-height:1.5}
+ol.wiz li{margin-bottom:8px}
+ol.wiz b,ol.wiz code{color:var(--txt)}
+.lnk{display:inline-block;margin:4px 6px 0 0;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#212c3a;color:var(--acc);text-decoration:none;font-size:13px}
+.txt{width:100%;background:#0f1419;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;margin-top:6px}
+.chats button{margin:4px 6px 0 0;padding:6px 12px}
+.note{background:#f5a62322;border:1px solid var(--warn);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:13px;margin-top:10px}
+.row select{background:#0f1419;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+#msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000c;border:1px solid var(--line);padding:10px 16px;border-radius:99px;opacity:0;transition:.3s;pointer-events:none}
+#msg.show{opacity:1}
+.demo{background:#f5a62322;border:1px solid var(--warn);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:14px}
+</style>
+</head>
+<body>
+<header>
+  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3b9eff" stroke-width="2" stroke-linecap="round"><path d="M3 20V8l9-5 9 5v12M3 14h18M8 20v-6M16 20v-6"/></svg>
+  <h1>ESPGate <small id="ver"></small></h1>
+  <a id="wifiIco" class="wifi" href="#wifiCard" title="Wi-Fi"></a>
+</header>
+
+<div id="demo" class="demo hide">Modalità demo: nessun dispositivo collegato, le modifiche non vengono salvate.</div>
+
+<section class="card">
+  <h2>Stato</h2>
+  <div id="state" class="badge s-unknown"><span class="dot"></span><span id="stateTxt">—</span></div>
+  <div class="btns">
+    <button onclick="cmd('open')">Apri</button>
+    <button class="stop" onclick="cmd('stop')">Stop</button>
+    <button onclick="cmd('close')">Chiudi</button>
+  </div>
+</section>
+
+<details class="card diag">
+  <summary>Diagnostica</summary>
+  <h3>Ingressi</h3><div class="grid" id="dIn"></div>
+  <h3>Uscite</h3><div class="grid" id="dOut"></div>
+</details>
+
+<form id="f" onsubmit="return save(event)">
+<section class="card">
+  <h2>Tipo di cancello</h2>
+  <div class="row">
+    <label>Ante<small>La 2 ante usa il relè AUX come neutro dell'anta 2</small></label>
+    <span class="seg" id="leaves"></span>
+  </div>
+  <div class="note two hide">⚠ A 2 ante il comune di AUX (<b>AUX COM</b>) va collegato esternamente al neutro (<b>N</b>).</div>
+  <div class="row two">
+    <label>Ritardo anta 2 in apertura<small>L'anta 1 parte per prima</small></label>
+    <span class="num"><input type="number" min="0" max="30" step="0.5" name="delay_open"><span>s</span></span>
+  </div>
+  <div class="row two">
+    <label>Ritardo anta 1 in chiusura<small>L'anta 2 parte per prima</small></label>
+    <span class="num"><input type="number" min="0" max="30" step="0.5" name="delay_close"><span>s</span></span>
+  </div>
+</section>
+
+<section class="card one" id="auxCard">
+  <h2>Uscita AUX</h2>
+  <div class="row"><label>Funzione<small>Contatto libero, comune AUX COM a scelta</small></label>
+    <select name="aux_mode" id="aux_mode"><option value="ha">Entità libera (Home Assistant)</option><option value="courtesy">Luce di cortesia</option><option value="lock">Elettroserratura</option></select></div>
+  <div class="row auxc"><label>Spegni dopo<small>Dall'ultimo comando</small></label><span class="num"><input type="number" min="1" max="3600" step="1" name="aux_hold_s"><span>s</span></span></div>
+  <div class="row auxl"><label>Impulso di sblocco<small>Prima della partenza, solo in apertura</small></label><span class="num"><input type="number" min="0.2" max="5" step="0.1" name="aux_pulse_s"><span>s</span></span></div>
+</section>
+
+<section class="card">
+  <h2>Pulsanti e telecomandi</h2>
+  <div id="acts"></div>
+  <div class="row"><label>Blocco anti-ripetizione RF<small>Ignora gli impulsi ravvicinati dello stesso canale</small></label><span class="num"><input type="number" min="0" max="5" step="0.1" name="rf_lockout_s"><span>s</span></span></div>
+</section>
+
+<section class="card">
+  <h2>Apertura pedonale</h2>
+  <div class="row"><label><small>Per usarla, collega un pulsante/telecomando all'apertura pedonale (azione "Pedonale" in Pulsanti e telecomandi)</small></label></div>
+  <div class="row"><label>Apertura<small>Solo anta 1, a tempo dalla partenza del motore</small></label><span class="num"><input type="number" min="1" max="60" step="0.5" name="pedestrian_s"><span>s</span></span></div>
+  <div class="row"><label>Richiudi dopo<small>0 = non richiude da sola</small></label><span class="num"><input type="number" min="0" max="600" step="1" name="pedestrian_close_s"><span>s</span></span></div>
+</section>
+
+<section class="card" id="wifiCard">
+  <h2>Wi-Fi di casa</h2>
+  <div id="wifiInfo" class="row"><label><b id="wifiName">—</b><small id="wifiSt">—</small></label><button type="button" onclick="wifiEdit(true)">Cambia credenziali</button></div>
+  <div id="wifiForm" class="hide">
+    <input class="txt" type="text" name="wifi_ssid" autocomplete="off" placeholder="Nome della rete">
+    <input class="txt" type="password" name="wifi_psk" autocomplete="off" placeholder="Password (vuota = rete aperta)">
+    <div class="note">Serve a Telegram e a Home Assistant. Quando il Wi-Fi di casa è collegato l'AP "ESPGate" si spegne: usa l'indirizzo qui sopra. Se la rete non risponde, l'AP torna da solo.</div>
+    <button type="button" style="margin-top:8px" onclick="wifiEdit(false)">Annulla</button>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Telegram</h2>
+  <div class="row"><label>Abilita bot<small>Notifiche e comandi /apri /chiudi /stop /stato</small></label>
+    <span class="sw"><input type="checkbox" id="tg_on"><i onclick="tg_on.click()"></i></span></div>
+  <div id="tgBody" class="hide">
+  <ol class="wiz">
+    <li><b>Crea il bot.</b> Apri BotFather, scrivi <code>/newbot</code>, scegli nome e username.<br><a class="lnk" href="https://t.me/BotFather" target="_blank" rel="noopener">Apri BotFather</a></li>
+    <li><b>Incolla il token</b> che ti risponde BotFather.<input class="txt" type="password" id="tg_token" autocomplete="off" placeholder="123456:ABC-DEF…"><small id="tgSet" class="hide" style="color:var(--ok)">Token già salvato: lascia vuoto per mantenerlo</small></li>
+    <li><b>Scegli dove scrive.</b> In chat privata: apri il bot e premi Avvia. In un gruppo: aggiungi il bot al gruppo e scrivi <code>/stato</code>.<br><a class="lnk hide" id="tgOpen" target="_blank" rel="noopener">Apri il bot</a></li>
+    <li><b>Rileva la chat.</b> Serve internet sul telefono (dati mobili).<br><button type="button" class="lnk" onclick="tgDetect()">Rileva chat</button><a class="lnk hide" id="tgUpd" target="_blank" rel="noopener">Apri getUpdates</a>
+      <div class="chats" id="tgChats"></div></li>
+    <li><b>Chat ID</b> (nei gruppi è negativo)<input class="txt" type="text" inputmode="numeric" name="tg_chat_id" placeholder="es. 123456789 o -1001234567890"></li>
+  </ol>
+  <div class="note">Solo la chat indicata può comandare il cancello. Il token resta sul dispositivo e non viene mai rimandato alla pagina.</div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Fotocellula 1</h2>
+  <div class="row"><label>In chiusura<small>Inverti = riapre</small></label><span class="seg" id="photo1_closing"></span></div>
+  <div class="row"><label>In apertura</label><span class="seg" id="photo1_opening"></span></div>
+</section>
+
+<section class="card">
+  <h2>Fotocellula 2</h2>
+  <div class="row"><label>In chiusura</label><span class="seg" id="photo2_closing"></span></div>
+  <div class="row"><label>In apertura</label><span class="seg" id="photo2_opening"></span></div>
+</section>
+
+<section class="card">
+  <h2>Tempi</h2>
+  <div class="row"><label>Corsa apertura</label><span class="num"><input type="number" min="1" max="120" step="0.5" name="open_s"><span>s</span></span></div>
+  <div class="row"><label>Corsa chiusura</label><span class="num"><input type="number" min="1" max="120" step="0.5" name="close_s"><span>s</span></span></div>
+  <div class="row"><label>Margine timeout<small>Oltre la corsa senza finecorsa: stop</small></label><span class="num"><input type="number" min="0" max="20" step="0.5" name="margin_s"><span>s</span></span></div>
+  <div class="row"><label>Pre-lampeggio</label><span class="num"><input type="number" min="0" max="20" step="0.5" name="preflash_s"><span>s</span></span></div>
+  <div class="row"><label>Periodo lampeggio<small>0 = luce fissa (lampeggiante interno)</small></label><span class="num"><input type="number" min="0" max="3000" step="50" name="blink_ms"><span>ms</span></span></div>
+</section>
+
+<section class="card">
+  <h2>Autochiusura</h2>
+  <div class="row">
+    <label>Abilita<small>Richiude da sola dopo l'apertura</small></label>
+    <span class="sw"><input type="checkbox" id="ac_on"><i onclick="ac_on.click()"></i></span>
+  </div>
+  <div class="row" id="acRow">
+    <label>Dopo</label>
+    <span class="num"><input type="number" min="5" max="600" step="1" name="auto_close_s"><span>s</span></span>
+  </div>
+</section>
+
+<button class="primary" type="submit">Salva configurazione</button>
+</form>
+
+<div id="msg"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const PHOTO=[["ignore","Disabilitata"],["block","Blocca"],["reverse","Inverti"]];
+const DEF={leaves:1,delay_open:3,delay_close:2,photo1_closing:"reverse",photo1_opening:"block",photo2_closing:"reverse",photo2_opening:"block",
+  b1_action:"toggle",b2_action:"close",rf1_action:"toggle",rf2_action:"open",rf3_action:"close",rf4_action:"disabled",rf_lockout_s:1,telegram_on:false,telegram_token_set:false,telegram_chat_id:"",pedestrian_s:6,pedestrian_close_s:30,
+  open_s:25,close_s:25,margin_s:3,preflash_s:3,blink_ms:500,auto_close_s:0,aux_mode:"ha",aux_hold_s:120,aux_pulse_s:1};
+const PHOTO_KEYS=["photo1_closing","photo1_opening","photo2_closing","photo2_opening"];
+const IN=[["p1","Fotocellula 1"],["p2","Fotocellula 2"],["lo","Finecorsa apre"],["lc","Finecorsa chiude"],["b1","Pulsante B1"],["b2","Pulsante B2"],["rf1","RF 1"],["rf2","RF 2"],["rf3","RF 3"],["rf4","RF 4"]];
+const OUT=[["pwr","Fase motore"],["n","Neutro motore"],["dir","Direzione: apre"],["lamp","Lampeggiante"],["aux","AUX"]];
+const ACTS=[["disabled","Disabilitato"],["open","Solo apre"],["close","Solo chiude"],["toggle","Apri/Chiudi (passo-passo)"],["stop","Stop"],["pedestrian","Pedonale"],["aux","AUX"]];
+const INPUTS=[["b1","Pulsante B1"],["b2","Pulsante B2"],["rf1","RF canale 1"],["rf2","RF canale 2"],["rf3","RF canale 3"],["rf4","RF canale 4"]];
+function wifiEdit(on){
+  $("#wifiForm").classList.toggle("hide",!on);$("#wifiInfo").classList.toggle("hide",on);
+  const n=document.querySelector("[name=wifi_ssid]");
+  if(on){n.value="";document.querySelector("[name=wifi_psk]").value="";n.focus()}
+}
+function showWifi(w){
+  w=w||{};
+  const lvl=!w.connected?0:w.rssi>=-55?4:w.rssi>=-65?3:w.rssi>=-75?2:1;
+  const bars=[0,1,2,3].map(i=>`<rect class="b" x="${3+i*6}" y="${17-i*4.5}" width="4" height="${4+i*4.5}" rx="1"/>`).join("");
+  const ico=$("#wifiIco");
+  ico.className="wifi "+(lvl?"l"+lvl:"off");
+  ico.innerHTML=`<svg viewBox="0 0 26 22">${bars}<path class="x" d="M3 2l20 18"/></svg>`+(w.connected?"":"<span>AP</span>");
+  ico.title=w.connected?`${w.ssid} (${w.rssi} dBm)`:"Non collegato";
+  $("#wifiName").textContent=w.connected?w.ssid:"Non collegato";
+  $("#wifiSt").innerHTML=w.connected?`${w.rssi} dBm · <a href="http://${w.ip}" style="color:var(--acc)">${w.ip}</a> · ${w.host}.local`:"Collegati all'AP “ESPGate” (192.168.4.1)";
+}
+function tgUI(){
+  $("#tgBody").classList.toggle("hide",!$("#tg_on").checked);
+  const t=$("#tg_token").value.trim(),ok=/^\d+:[\w-]{20,}$/.test(t);
+  const o=$("#tgOpen"),u=$("#tgUpd");
+  o.classList.toggle("hide",!ok);u.classList.toggle("hide",!ok);
+  if(ok){u.href=`https://api.telegram.org/bot${t}/getUpdates`;
+    fetch(`https://api.telegram.org/bot${t}/getMe`).then(r=>r.json()).then(j=>{if(j.ok){o.href="https://t.me/"+j.result.username;o.textContent="Apri @"+j.result.username}}).catch(()=>{})}
+}
+async function tgDetect(){
+  const t=$("#tg_token").value.trim(),box=$("#tgChats");
+  if(!t){toast("Incolla prima il token");return}
+  box.textContent="Cerco…";
+  try{
+    const j=await (await fetch(`https://api.telegram.org/bot${t}/getUpdates`)).json();
+    if(!j.ok)throw new Error(j.description||"token non valido");
+    const seen={};
+    for(const u of j.result){const c=(u.message||u.my_chat_member||{}).chat;if(c)seen[c.id]=c.title||[c.first_name,c.last_name].filter(Boolean).join(" ")||c.username||c.id}
+    const ids=Object.keys(seen);
+    if(!ids.length){box.textContent="Nessun messaggio trovato: scrivi /stato al bot (o nel gruppo) e riprova.";return}
+    box.innerHTML=ids.map(id=>`<button type="button" onclick="document.querySelector('[name=tg_chat_id]').value='${id}'">${seen[id]} (${id})</button>`).join("");
+  }catch(x){box.textContent="Errore: "+x.message+" (il telefono ha internet?)"}
+}
+$("#tg_on").onchange=tgUI;$("#tg_token").oninput=tgUI;
+const STATE={unknown:"Sconosciuto",closed:"Chiuso",open:"Aperto",opening:"In apertura",closing:"In chiusura",stopped:"Fermo"};
+let demo=false,cfg={...DEF};
+
+function seg(id,opts,val,onchange){
+  $("#"+id).innerHTML=opts.map(([v,t])=>`<input type="radio" name="${id}" id="${id}_${v}" value="${v}" ${v==val?"checked":""}><label for="${id}_${v}">${t}</label>`).join("");
+  $("#"+id).onchange=()=>onchange&&onchange();
+}
+function toast(t){const m=$("#msg");m.textContent=t;m.classList.add("show");setTimeout(()=>m.classList.remove("show"),2200)}
+function leavesUI(){
+  const two=getSeg("leaves")=="2";
+  document.querySelectorAll(".row.two,.note.two").forEach(e=>e.classList.toggle("hide",!two));
+  $("#auxCard").classList.toggle("hide",two);
+  if(window.lastStatus)showStatus(window.lastStatus);
+  actsUI();
+}
+function actsUI(){
+  const two=getSeg("leaves")=="2";
+  document.querySelectorAll("#acts select").forEach(sel=>{
+    const o=sel.querySelector("[value=aux]");
+    o.hidden=o.disabled=two;
+    if(two&&sel.value=="aux")sel.value="disabled";
+  });
+}
+function auxUI(){
+  const m=$("#aux_mode").value;
+  document.querySelectorAll(".auxc").forEach(e=>e.classList.toggle("hide",m!="courtesy"));
+  document.querySelectorAll(".auxl").forEach(e=>e.classList.toggle("hide",m!="lock"));
+}
+$("#aux_mode").onchange=auxUI;
+function acUI(){$("#acRow").classList.toggle("hide",!$("#ac_on").checked)}
+const getSeg=id=>(document.querySelector(`input[name=${id}]:checked`)||{}).value;
+$("#ac_on").onchange=acUI;
+
+function fill(c){
+  seg("leaves",[["1","1 anta"],["2","2 ante"]],String(c.leaves),leavesUI);
+  $("#acts").innerHTML=INPUTS.map(([k,t])=>`<div class="row"><label>${t}</label><select name="${k}_action">${ACTS.map(([v,n])=>`<option value="${v}">${n}</option>`).join("")}</select></div>`).join("");
+  for(const [k] of INPUTS){const e=document.querySelector(`[name=${k}_action]`);e.value=c[k+"_action"]}
+  for(const k of PHOTO_KEYS)seg(k,PHOTO,c[k]);
+  for(const k of ["pedestrian_s","pedestrian_close_s","rf_lockout_s","aux_hold_s","aux_pulse_s","delay_open","delay_close","open_s","close_s","margin_s","preflash_s","blink_ms"])
+    document.querySelector(`[name=${k}]`).value=c[k];
+  $("#ac_on").checked=c.auto_close_s>0;
+  document.querySelector("[name=auto_close_s]").value=c.auto_close_s||60;
+  $("#aux_mode").value=c.aux_mode;
+  $("#tg_on").checked=!!c.telegram_on;
+  document.querySelector("[name=tg_chat_id]").value=c.telegram_chat_id||"";
+  $("#tgSet").classList.toggle("hide",!c.telegram_token_set);
+  tgUI();
+  leavesUI();actsUI();auxUI();acUI();
+}
+function collect(){
+  const f=k=>parseFloat(document.querySelector(`[name=${k}]`).value)||0;
+  const photo=Object.fromEntries(PHOTO_KEYS.map(k=>[k,getSeg(k)]));
+  return {leaves:+getSeg("leaves"),...photo,
+    delay_open:f("delay_open"),delay_close:f("delay_close"),open_s:f("open_s"),close_s:f("close_s"),
+    margin_s:f("margin_s"),preflash_s:f("preflash_s"),blink_ms:f("blink_ms"),
+    auto_close_s:$("#ac_on").checked?f("auto_close_s"):0,
+    aux_mode:$("#aux_mode").value,rf_lockout_s:f("rf_lockout_s"),
+    telegram_on:$("#tg_on").checked,telegram_chat_id:document.querySelector("[name=tg_chat_id]").value.trim(),
+    pedestrian_s:f("pedestrian_s"),pedestrian_close_s:f("pedestrian_close_s"),
+    ...Object.fromEntries(INPUTS.map(([k])=>[k+"_action",document.querySelector(`[name=${k}_action]`).value])),
+    aux_hold_s:f("aux_hold_s"),aux_pulse_s:f("aux_pulse_s")};
+}
+async function save(e){
+  e.preventDefault();
+  if(demo){toast("Demo: non salvato");return false}
+  try{
+    const r=await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(collect())});
+    if(!r.ok)throw new Error(await r.text());
+    const q=new URLSearchParams();
+    const ssid=document.querySelector("[name=wifi_ssid]").value.trim();
+    if(ssid&&!$("#wifiForm").classList.contains("hide")){q.set("ssid",ssid);q.set("psk",document.querySelector("[name=wifi_psk]").value)}
+    q.set("tg_on",$("#tg_on").checked?"1":"0");q.set("tg_chat",document.querySelector("[name=tg_chat_id]").value.trim());
+    q.set("tg_token",$("#tg_token").value.trim());
+    const n=await fetch("/api/net?"+q,{method:"POST"});
+    if(!n.ok)throw new Error(await n.text());
+    wifiEdit(false);
+    toast("Salvato ✓");
+  }catch(x){toast("Errore: "+x.message)}
+  return false;
+}
+async function cmd(c){
+  if(demo){toast("Demo: comando "+c);return}
+  try{await fetch("/api/cmd?c="+c,{method:"POST"})}catch(x){toast("Errore di rete")}
+}
+function showStatus(s){
+  window.lastStatus=s;
+  $("#state").className="badge s-"+s.state;
+  $("#stateTxt").textContent=STATE[s.state]||s.state;
+  const led=(cls,[k,t])=>`<div class="led ${cls} ${(cls=="out"?s.out:s.in||{})[k]?"on":""}"><i></i>${t}</div>`;
+  $("#dIn").innerHTML=IN.map(x=>led("",x)).join("");
+  const two=(getSeg("leaves")||String(cfg.leaves))=="2";
+  const names=two?{n:"Neutro motore 1",aux:"Neutro motore 2"}:{};
+  $("#dOut").innerHTML=OUT.map(([k,t])=>led("out",[k,names[k]||t])).join("");
+  showWifi(s.wifi);
+  if(s.version)$("#ver").textContent="v"+s.version;
+}
+async function poll(){
+  try{
+    const r=await fetch("/api/status");
+    if(!r.ok)throw 0;
+    showStatus(await r.json());
+  }catch(x){}
+}
+(async()=>{
+  try{
+    const r=await fetch("/api/config");
+    if(!r.ok)throw 0;
+    cfg={...DEF,...await r.json()};
+    poll();setInterval(poll,1000);
+  }catch(x){
+    demo=true;$("#demo").classList.remove("hide");
+    showStatus({state:"closed",in:{lc:true},out:{},version:"demo"});
+  }
+  fill(cfg);
+})();
+</script>
+</body>
+</html>

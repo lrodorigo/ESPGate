@@ -22,10 +22,9 @@ CONF_TRAVEL_MARGIN = "travel_margin"
 CONF_PREFLASH = "preflash"
 CONF_AUTO_CLOSE = "auto_close"
 CONF_LAMP_BLINK = "lamp_blink"
-CONF_DIR_SETTLE = "dir_settle"
+CONF_OFF_BEFORE_DIR = "off_before_dir"
+CONF_DIR_TO_L_DELAY = "dir_to_l_delay"
 CONF_L_TO_N_DELAY = "l_to_n_delay"
-CONF_PHOTO_CLOSING = "photo_closing"
-CONF_PHOTO_OPENING = "photo_opening"
 
 # Must match gate::PhotoMode in gate_logic.h
 PHOTO_MODES = {"ignore": 0, "block": 1, "reverse": 2}
@@ -51,16 +50,19 @@ CONFIG_SCHEMA = (
             cv.Optional(CONF_PREFLASH, default="3s"): ms,
             cv.Optional(CONF_AUTO_CLOSE, default="0s"): ms,
             cv.Optional(CONF_LAMP_BLINK, default="0s"): ms,  # 0 = steady
-            cv.Optional(CONF_DIR_SETTLE, default="500ms"): cv.All(
+            cv.Optional(CONF_OFF_BEFORE_DIR, default="500ms"): cv.All(
                 ms, cv.Range(min=cv.TimePeriod(milliseconds=500))
             ),
+            cv.Optional(CONF_DIR_TO_L_DELAY, default="50ms"): ms,
             cv.Optional(CONF_L_TO_N_DELAY, default="50ms"): ms,
-            cv.Optional(CONF_PHOTO_CLOSING, default="reverse"): cv.one_of(
-                *PHOTO_MODES, lower=True
-            ),
-            cv.Optional(CONF_PHOTO_OPENING, default="block"): cv.one_of(
-                *PHOTO_MODES, lower=True
-            ),
+            # photoN_closing / photoN_opening: ignore | block | reverse
+            **{
+                cv.Optional(f"photo{n}_{d}", default=default): cv.one_of(
+                    *PHOTO_MODES, lower=True
+                )
+                for n in (1, 2)
+                for d, default in (("closing", "reverse"), ("opening", "block"))
+            },
         }
     )
     .extend(cv.COMPONENT_SCHEMA)
@@ -91,7 +93,10 @@ async def to_code(config):
     cg.add(var.set_preflash(config[CONF_PREFLASH]))
     cg.add(var.set_auto_close(config[CONF_AUTO_CLOSE]))
     cg.add(var.set_lamp_blink(config[CONF_LAMP_BLINK]))
-    cg.add(var.set_dir_settle(config[CONF_DIR_SETTLE]))
+    cg.add(var.set_off_before_dir(config[CONF_OFF_BEFORE_DIR]))
+    cg.add(var.set_dir_to_l(config[CONF_DIR_TO_L_DELAY]))
     cg.add(var.set_l_to_n_delay(config[CONF_L_TO_N_DELAY]))
-    cg.add(var.set_photo_closing(PHOTO_MODES[config[CONF_PHOTO_CLOSING]]))
-    cg.add(var.set_photo_opening(PHOTO_MODES[config[CONF_PHOTO_OPENING]]))
+    for n in (1, 2):
+        for d in ("closing", "opening"):
+            mode = PHOTO_MODES[config[f"photo{n}_{d}"]]
+            cg.add(var.set_photo_mode(n - 1, d == "closing", mode))

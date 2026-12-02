@@ -56,10 +56,10 @@ struct Sim {
     if (prev.pwr && !o.pwr) CHECK(!o.n && !prev.n);  // L opens only after N is open
     if (o.dir_open != prev.dir_open) {      // DIR moves only with L/N open >= 500 ms
       CHECK(!o.pwr && !o.n);
-      CHECK(now - last_off >= cfg.dir_settle_ms);
+      CHECK(now - last_off >= cfg.off_before_dir_ms);
     }
     if (o.pwr || o.n) {
-      // motor energised: DIR must have been stable for dir_settle_ms (checked by phase order)
+      // motor energised: DIR must have been stable for dir_to_l_ms (checked by phase order)
     } else if (prev.pwr || prev.n) {
       last_off = now;
     }
@@ -147,6 +147,60 @@ static void test_photocell_block_when_opening_and_blocks_close() {
   CHECK(s.g.state() == State::STOPPED && !s.g.outputs().lamp);
 }
 
+static void closing_with(Sim &s) {
+  s.in.limit_open = true;
+  s.in.limit_close = false;
+  s.run(100);
+  s.cmd(Cmd::CLOSE);
+  s.in.limit_open = false;
+  s.run(2500);
+  CHECK(s.g.state() == State::CLOSING && s.g.outputs().n);
+}
+
+static void test_photocells_are_independent() {
+  Config c = Sim::default_cfg();
+  c.photo_closing[0] = PhotoMode::IGNORE;  // P1 disabled in closing
+  c.photo_closing[1] = PhotoMode::BLOCK;   // P2 blocks in closing
+  Sim s(c);
+  closing_with(s);
+  s.in.photo1 = true;  // disabled: no reaction
+  s.run(300);
+  CHECK(s.g.state() == State::CLOSING && s.g.outputs().n);
+  s.in.photo2 = true;  // block: stop, no reversal
+  s.run(300);
+  CHECK(s.g.state() == State::STOPPED && !s.g.outputs().pwr);
+  s.run(4000);
+  CHECK(s.g.state() == State::STOPPED);
+}
+
+static void test_strongest_reaction_wins() {
+  Config c = Sim::default_cfg();
+  c.photo_closing[0] = PhotoMode::BLOCK;
+  c.photo_closing[1] = PhotoMode::REVERSE;
+  Sim s(c);
+  closing_with(s);
+  s.in.photo1 = true;
+  s.in.photo2 = true;
+  s.run(100);
+  s.in.photo1 = s.in.photo2 = false;
+  s.run(4000);
+  CHECK(s.g.state() == State::OPENING && s.g.outputs().dir_open);
+}
+
+static void test_disabled_cell_does_not_block_closing() {
+  Config c = Sim::default_cfg();
+  c.photo_closing[0] = PhotoMode::IGNORE;
+  c.photo_closing[1] = PhotoMode::IGNORE;
+  Sim s(c);
+  s.in.limit_open = true;
+  s.in.limit_close = false;
+  s.in.photo1 = true;
+  s.run(100);
+  s.cmd(Cmd::CLOSE);
+  s.run(100);
+  CHECK(s.g.state() == State::CLOSING);
+}
+
 static void test_travel_timeout() {
   Sim s;
   s.in.limit_close = false;
@@ -190,6 +244,9 @@ int main() {
   test_toggle_stops_then_reverses_without_limits();
   test_photocell_reverse_when_closing();
   test_photocell_block_when_opening_and_blocks_close();
+  test_photocells_are_independent();
+  test_strongest_reaction_wins();
+  test_disabled_cell_does_not_block_closing();
   test_travel_timeout();
   test_auto_close();
   test_boot_all_off_and_stop_in_preflash();

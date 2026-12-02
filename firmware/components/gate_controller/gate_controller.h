@@ -32,10 +32,13 @@ class GateController : public cover::Cover, public Component {
   void set_preflash(uint32_t v) { this->cfg_.preflash_ms = v; }
   void set_auto_close(uint32_t v) { this->cfg_.auto_close_ms = v; }
   void set_lamp_blink(uint32_t v) { this->lamp_blink_ms_ = v; }
-  void set_dir_settle(uint32_t v) { this->cfg_.dir_settle_ms = v; }
+  void set_off_before_dir(uint32_t v) { this->cfg_.off_before_dir_ms = v; }
+  void set_dir_to_l(uint32_t v) { this->cfg_.dir_to_l_ms = v; }
   void set_l_to_n_delay(uint32_t v) { this->cfg_.l_to_n_ms = v; }
-  void set_photo_closing(uint8_t m) { this->cfg_.photo_closing = static_cast<gate_fsm::PhotoMode>(m); }
-  void set_photo_opening(uint8_t m) { this->cfg_.photo_opening = static_cast<gate_fsm::PhotoMode>(m); }
+  void set_photo_mode(uint8_t cell, bool closing, uint8_t m) {
+    auto mode = static_cast<gate_fsm::PhotoMode>(m);
+    (closing ? this->cfg_.photo_closing : this->cfg_.photo_opening)[cell] = mode;
+  }
 
  protected:
   void control(const cover::CoverCall &call) override;

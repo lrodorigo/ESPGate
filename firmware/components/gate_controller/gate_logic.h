@@ -11,23 +11,25 @@ enum class Cmd : uint8_t { OPEN, CLOSE, STOP, TOGGLE };
 enum class Phase : uint8_t {
   IDLE,
   PREFLASH,    // lamp on, relays untouched
-  DIR_WAIT,    // waiting for L and N to have been open >= dir_settle_ms, then DIR is set
-  DIR_SETTLE,  // DIR moved, waiting dir_settle_ms
+  DIR_WAIT,    // waiting for L and N to have been open >= off_before_dir_ms, then DIR is set
+  DIR_SETTLE,  // DIR moved, waiting dir_to_l_ms before closing L
   START_L,     // L closed, N still open, waiting l_to_n_ms
   RUNNING,     // L and N closed
   STOP_N,      // N opened, waiting l_to_n_ms before opening L
 };
 
 struct Config {
-  uint32_t dir_settle_ms = 500;
+  uint32_t off_before_dir_ms = 500;  // L and N must be open this long before DIR may move
+  uint32_t dir_to_l_ms = 50;         // DIR contact settling before L closes (no load)
   uint32_t l_to_n_ms = 50;
   uint32_t preflash_ms = 3000;
   uint32_t open_ms = 25000;
   uint32_t close_ms = 25000;
   uint32_t travel_margin_ms = 3000;
   uint32_t auto_close_ms = 0;  // 0 = disabled
-  PhotoMode photo_closing = PhotoMode::REVERSE;
-  PhotoMode photo_opening = PhotoMode::BLOCK;
+  // Reaction per photocell (index 0 = P1, 1 = P2) and direction of travel.
+  PhotoMode photo_closing[2] = {PhotoMode::REVERSE, PhotoMode::REVERSE};
+  PhotoMode photo_opening[2] = {PhotoMode::BLOCK, PhotoMode::BLOCK};
 };
 
 struct Inputs {
@@ -35,6 +37,8 @@ struct Inputs {
   bool photo2 = false;
   bool limit_open = false;  // true = limit reached
   bool limit_close = false;
+
+  bool photo(int cell) const { return cell == 0 ? photo1 : photo2; }
 };
 
 struct Outputs {
@@ -58,10 +62,14 @@ class GateLogic {
   bool timeout_fault() const { return timeout_fault_; }
 
  private:
-  bool photo_active(const Inputs &in) const { return in.photo1 || in.photo2; }
-  PhotoMode photo_mode(Dir d) const { return d == Dir::CLOSE ? cfg_.photo_closing : cfg_.photo_opening; }
+  PhotoMode photo_mode(int cell, Dir d) const {
+    return d == Dir::CLOSE ? cfg_.photo_closing[cell] : cfg_.photo_opening[cell];
+  }
+  // True when an interrupted photocell is configured to react while closing.
   bool close_blocked(const Inputs &in) const {
-    return cfg_.photo_closing != PhotoMode::IGNORE && photo_active(in);
+    for (int i = 0; i < 2; i++)
+      if (in.photo(i) && cfg_.photo_closing[i] != PhotoMode::IGNORE) return true;
+    return false;
   }
   void request_move(Dir d, uint32_t now, const Inputs &in);
   void begin_stop(State next, uint32_t now);
@@ -82,7 +90,7 @@ class GateLogic {
   uint32_t auto_close_at_ = 0;
   bool auto_close_armed_ = false;
   bool timeout_fault_ = false;
-  bool prev_photo_ = false;
+  bool prev_photo_[2] = {false, false};
 };
 
 }  // namespace gate_fsm

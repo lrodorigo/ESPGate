@@ -36,7 +36,7 @@ Principio chiave: **`gate_logic` non include nulla di ESPHome/Arduino**. Riceve 
 1. **Il neutro è l'unico relè che commuta sotto carico**: chiude per ultimo, apre per primo.
    - Avvio: `DIR` già assestato → `PWR` ON → attesa `L_TO_N_DELAY` (~50 ms) → `N` ON.
    - Stop: `N` OFF → attesa `L_TO_N_DELAY` (~50 ms) → `PWR` OFF.
-2. **`DIR` si muove solo se `PWR`=OFF e tutti gli `N`=OFF da almeno 500 ms** (`DIR_SETTLE_MS`). Mai mai `DIR` con `PWR` o `N` chiusi.
+2. **`DIR` si muove solo se `PWR`=OFF e tutti gli `N`=OFF da almeno 500 ms** (`off_before_dir`; dopo lo spostamento di DIR basta `dir_to_l_delay`, 50 ms). Mai mai `DIR` con `PWR` o `N` chiusi.
 3. Inversione di marcia = stop (sequenza 1) → attesa ≥500 ms → cambio `DIR` → attesa ≥500 ms (assestamento contatto) → avvio.
 4. Anta 2: avvio ritardato di `leaf2_delay` (programmabile) in apertura; in chiusura anta 2 parte subito e anta 1 ritarda (tipico). Ogni anta ha il suo `N`, `PWR` e `DIR` comuni: `PWR` si apre solo quando **entrambi** gli `N` sono aperti.
 5. Reset/boot/errore → stato sicuro: tutti i relè OFF. Nel boot lasciare 500 ms prima di qualsiasi comando.
@@ -111,14 +111,12 @@ api:
     key: !secret api_key
 ota:
   - platform: esphome
-    password: !secret ota_password
 wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
   ap:
-    ssid: "ESPGate Fallback"
+    ssid: "ESPGate"
+    password: !secret ap_password
 ```
-`secrets.yaml`: `wifi_ssid`, `wifi_password`, `api_key` (`esphome` ne genera una nel wizard o `openssl rand -base64 32`), `ota_password`.
+`secrets.yaml` contiene solo `api_key` (`esphome` ne genera una nel wizard o `openssl rand -base64 32`, serve a Home Assistant) e `ap_password` (password dell'AP). Wi-Fi di casa, token e chat Telegram si inseriscono dalla UI e restano in NVS. L'OTA non ha password: la protegge la password del Wi-Fi.
 
 Nota: GPIO0 (FLASH) e GPIO13 (CONFIG) sono strapping/utente: usarli solo come input.
 
@@ -151,7 +149,8 @@ gate_controller:
   lamp: relay_lamp
   open_duration: 25s
   close_duration: 25s
-  dir_settle: 500ms
+  off_before_dir: 500ms
+  dir_to_l_delay: 50ms
   l_to_n_delay: 50ms
   auto_close_timeout: 60s
 ```
@@ -180,6 +179,8 @@ Seguire il README principale: verificare L1/L2/P1/P2/B1/B2 con i LED e nei log, 
 Implementato (tappe 0-4, scorrevole a singolo motore): `gate_logic` + test host, componente `gate_controller` (cover), `espgate.yaml`. Compila con ESPHome 2026.6.
 
 Decisioni prese: finecorsa unico apre/chiude; fotocellule `reverse` in chiusura, `block` in apertura (in apertura reagiscono solo a una *nuova* interruzione); pre-lampeggio prima di ogni movimento; anta 2, pedonale e RF rimandati.
+
+Dettagli della macchina a stati (fasi, sequenza relè, fotocellule, invarianti): [docs/state-machine.md](docs/state-machine.md).
 
 Comandi: `make -C test test` (logica) · `.venv/bin/esphome compile espgate.yaml` · `.venv/bin/esphome run espgate.yaml --device ...`.
 Prima del flash: compilare `secrets.yaml` (la `api_key` è già generata) e verificare il verso di `relay_dir` (HIGH = apertura; altrimenti `inverted: true`).

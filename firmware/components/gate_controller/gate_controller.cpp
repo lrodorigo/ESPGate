@@ -117,10 +117,10 @@ void GateController::dump_config() {
   LOG_COVER("", "Gate Controller", this);
   ESP_LOGCONFIG(TAG,
                 "  Open/close duration: %u/%u ms, pre-flash: %u ms, auto-close: %u ms\n"
-                "  DIR settle: %u ms, L->N delay: %u ms, lamp blink: %u ms",
+                "  Off before DIR: %u ms, DIR->L delay: %u ms, L->N delay: %u ms, lamp blink: %u ms",
                 (unsigned) this->cfg_.open_ms, (unsigned) this->cfg_.close_ms, (unsigned) this->cfg_.preflash_ms,
-                (unsigned) this->cfg_.auto_close_ms, (unsigned) this->cfg_.dir_settle_ms,
-                (unsigned) this->cfg_.l_to_n_ms, (unsigned) this->lamp_blink_ms_);
+                (unsigned) this->cfg_.auto_close_ms, (unsigned) this->cfg_.off_before_dir_ms,
+                (unsigned) this->cfg_.dir_to_l_ms, (unsigned) this->cfg_.l_to_n_ms, (unsigned) this->lamp_blink_ms_);
 }
 
 }  // namespace esphome::gate_controller

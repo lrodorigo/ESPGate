@@ -107,7 +107,7 @@ void GateLogic::update_idle_state(uint32_t now, const Inputs &in) {
     auto_close_armed_ = false;
     return;
   }
-  if (!auto_close_armed_ || photo_active(in)) {
+  if (!auto_close_armed_ || close_blocked(in)) {
     auto_close_armed_ = true;  // (re)start counting; also restarts while the beam is busy
     auto_close_at_ = now + cfg_.auto_close_ms;
   } else if (static_cast<int32_t>(now - auto_close_at_) >= 0) {
@@ -117,21 +117,25 @@ void GateLogic::update_idle_state(uint32_t now, const Inputs &in) {
 }
 
 void GateLogic::tick(uint32_t now, const Inputs &in) {
-  // Photocells: act on the direction currently being driven.
-  // Closing reacts to the level; opening only to a new interruption, so a reversal
+  // Photocells. Closing reacts to the level; opening only to a new interruption, so a reversal
   // away from a beam that is still busy is not immediately blocked again.
-  const bool photo = photo_active(in);
-  const bool rising = photo && !prev_photo_;
-  prev_photo_ = photo;
-  if (phase_ != Phase::IDLE && phase_ != Phase::STOP_N && pending_ == Dir::NONE && dir_ != Dir::NONE &&
-      (rising || (photo && dir_ == Dir::CLOSE))) {
-    PhotoMode m = photo_mode(dir_);
-    if (m == PhotoMode::REVERSE && dir_ == Dir::CLOSE) {
-      pending_ = Dir::OPEN;
-      begin_stop(State::STOPPED, now);
-    } else if (m != PhotoMode::IGNORE) {  // BLOCK, or REVERSE while opening
-      begin_stop(State::STOPPED, now);
-    }
+  // When several photocells hit, the strongest reaction wins (REVERSE > BLOCK).
+  PhotoMode action = PhotoMode::IGNORE;
+  const bool tracking = phase_ != Phase::IDLE && phase_ != Phase::STOP_N && pending_ == Dir::NONE && dir_ != Dir::NONE;
+  for (int i = 0; i < 2; i++) {
+    const bool on = in.photo(i);
+    const bool rising = on && !prev_photo_[i];
+    prev_photo_[i] = on;
+    if (!tracking || !on || !(rising || dir_ == Dir::CLOSE)) continue;
+    PhotoMode m = photo_mode(i, dir_);
+    if (m == PhotoMode::REVERSE && dir_ == Dir::OPEN) m = PhotoMode::BLOCK;  // never reverse into a closing
+    if (static_cast<uint8_t>(m) > static_cast<uint8_t>(action)) action = m;
+  }
+  if (action == PhotoMode::REVERSE) {
+    pending_ = Dir::OPEN;
+    begin_stop(State::STOPPED, now);
+  } else if (action == PhotoMode::BLOCK) {
+    begin_stop(State::STOPPED, now);
   }
 
   switch (phase_) {
@@ -147,8 +151,8 @@ void GateLogic::tick(uint32_t now, const Inputs &in) {
       break;
 
     case Phase::DIR_WAIT:
-      // Interlock: DIR may move only with L and N open for at least dir_settle_ms.
-      if (!out_.pwr && !out_.n && elapsed(now, last_off_) >= cfg_.dir_settle_ms) {
+      // Interlock: DIR may move only with L and N open for at least off_before_dir_ms.
+      if (!out_.pwr && !out_.n && elapsed(now, last_off_) >= cfg_.off_before_dir_ms) {
         const bool want_open = dir_ == Dir::OPEN;
         if (out_.dir_open != want_open) {
           out_.dir_open = want_open;
@@ -162,7 +166,7 @@ void GateLogic::tick(uint32_t now, const Inputs &in) {
       break;
 
     case Phase::DIR_SETTLE:
-      if (elapsed(now, phase_start_) >= cfg_.dir_settle_ms) {
+      if (elapsed(now, phase_start_) >= cfg_.dir_to_l_ms) {
         out_.pwr = true;
         phase_ = Phase::START_L;
         phase_start_ = now;
