@@ -64,7 +64,10 @@ class GateController : public cover::Cover, public Component {
   bool input_active(uint8_t idx) const { return this->inputs_[idx] != nullptr && this->inputs_[idx]->state; }
   const gate_fsm::Outputs &outputs() const { return this->applied_; }
   bool aux_active() const { return this->aux_level_; }
-  bool idle() const { return this->logic_ != nullptr && this->logic_->phase() == gate_fsm::Phase::IDLE; }
+  // Not idle while paused by a photocell either: the gate will restart by itself.
+  bool idle() const {
+    return this->logic_ != nullptr && this->logic_->phase() == gate_fsm::Phase::IDLE && !this->logic_->photo_waiting();
+  }
   // Receives short texts for the user (called from the main loop). The YAML wires it to Telegram.
   void set_notifier(std::function<void(const std::string &)> f) { this->notifier_ = std::move(f); }
 

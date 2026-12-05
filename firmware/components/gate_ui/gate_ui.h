@@ -36,13 +36,14 @@ class GateUI : public AsyncWebHandler, public Component {
 
  protected:
   void config_post_(AsyncWebServerRequest *request);
+  bool read_body_(AsyncWebServerRequest *request);
 
   web_server_base::WebServerBase *base_;
   gate_telegram::GateTelegram *telegram_{nullptr};
 #ifdef USE_GATE_CONTROLLER
   gate_controller::GateController *controller_{nullptr};
 #endif
-  std::string body_;  // JSON POST body, filled by handleBody()
+  std::string body_;  // JSON POST body: read_body_() on ESP-IDF, handleBody() on other web server backends
   bool body_too_big_{false};
   const uint8_t *html_{nullptr};
   size_t html_len_{0};

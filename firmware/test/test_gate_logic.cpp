@@ -23,6 +23,9 @@ struct Sim {
   Inputs in;
   Outputs prev;
   uint32_t last_off;
+  // Last on / off time of each neutral and of L (0 = never).
+  uint32_t n_on = 0, n_off = 0, n2_on = 0, n2_off = 0, pwr_off = 0;
+  bool n2_ever = false;
 
   explicit Sim(Config c = default_cfg()) : cfg(c), g(1000, c), last_off(1000) { in.limit_close = true; }
 
@@ -53,15 +56,23 @@ struct Sim {
   void check() {
     const Outputs &o = g.outputs();
     CHECK(!o.n || o.pwr);                   // N closed only while L is closed
+    CHECK(!o.n2 || o.pwr);
     if (prev.n && !o.n) CHECK(prev.pwr && o.pwr);  // N opens while L still closed
-    if (prev.pwr && !o.pwr) CHECK(!o.n && !prev.n);  // L opens only after N is open
-    if (o.dir_open != prev.dir_open) {      // DIR moves only with L/N open >= 500 ms
-      CHECK(!o.pwr && !o.n);
+    if (prev.n2 && !o.n2) CHECK(prev.pwr && o.pwr);
+    if (prev.pwr && !o.pwr) CHECK(!o.n && !prev.n && !o.n2 && !prev.n2);  // L opens only after both N are open
+    if (cfg.leaves == 2) CHECK(!o.aux);     // AUX relay is N2, driven only through n2
+    if (o.dir_open != prev.dir_open) {      // DIR moves only with L/N open >= off_before_dir_ms
+      CHECK(!o.pwr && !o.n && !o.n2);
       CHECK(now - last_off >= cfg.off_before_dir_ms);
     }
-    if (o.pwr || o.n) {
+    if (o.n && !prev.n) n_on = now;
+    if (!o.n && prev.n) n_off = now;
+    if (o.n2 && !prev.n2) n2_on = now, n2_ever = true;
+    if (!o.n2 && prev.n2) n2_off = now;
+    if (!o.pwr && prev.pwr) pwr_off = now;
+    if (o.pwr || o.n || o.n2) {
       // motor energised: DIR must have been stable for dir_to_l_ms (checked by phase order)
-    } else if (prev.pwr || prev.n) {
+    } else if (prev.pwr || prev.n || prev.n2) {
       last_off = now;
     }
     prev = o;
@@ -520,6 +531,424 @@ static void test_settings_names_and_apply() {
   CHECK(back.open_ms == 12000 && back.blink_ms == 250 && back.photo_opening[1] == PhotoMode::IGNORE);
 }
 
+// ---- 2 leaves ----
+
+static Config two_cfg(LimitMode m) {
+  Config c = Sim::default_cfg();
+  c.leaves = 2;
+  c.limit_mode = m;
+  c.open_ms = 5000;
+  c.close_ms = 5000;
+  c.open2_ms = 4000;
+  c.close2_ms = 4000;
+  c.delay_open_ms = 1000;
+  c.delay_close_ms = 500;
+  c.travel_margin_ms = 500;
+  return c;
+}
+
+static Sim two_sim(LimitMode m) {
+  Sim s(two_cfg(m));
+  s.in.limit_close = false;
+  return s;
+}
+
+static bool sim_idle(const Sim &s) { return s.g.phase() == Phase::IDLE; }
+
+// NONE: from an unknown position, close with the full times, leaving the gate CLOSED.
+static void close_by_time(Sim &s) {
+  s.cmd(Cmd::CLOSE);
+  s.run_until(sim_idle, 20000);
+  CHECK(s.g.state() == State::CLOSED && !s.g.timeout_fault());
+}
+
+static void test_two_leaves_by_time_cycle() {
+  Sim s = two_sim(LimitMode::NONE);
+  s.run(100);
+  CHECK(s.g.state() == State::UNKNOWN);
+  close_by_time(s);
+  CHECK(s.g.leaf_pos_known(0) && s.g.leaf_pos(0) == 0 && s.g.leaf_pos_known(1) && s.g.leaf_pos(1) == 0);
+  CHECK(s.n2_on - s.n_on == static_cast<uint32_t>(-500));  // closing: leaf 2 leads by delay_close
+  s.cmd(Cmd::CLOSE);  // already closed: refused
+  CHECK(s.g.phase() == Phase::IDLE);
+
+  s.cmd(Cmd::OPEN);
+  s.run_until([](const Sim &x) { return x.g.outputs().n; }, 10000);
+  CHECK(s.g.outputs().pwr && s.g.outputs().dir_open && !s.g.outputs().n2);  // leaf 1 leads
+  s.run(990);
+  CHECK(!s.g.outputs().n2);
+  s.run(20);
+  CHECK(s.g.outputs().n2 && s.n2_on - s.n_on == 1000);
+  s.run_until(sim_idle, 20000);
+  CHECK(s.n_off - s.n_on == 5000 && s.n2_off - s.n2_on == 4000);  // each leaf runs its own time
+  CHECK(s.pwr_off > s.n_off && s.pwr_off > s.n2_off);
+  CHECK(s.g.state() == State::OPEN && !s.g.timeout_fault() && s.g.take_events() == 0);
+  s.cmd(Cmd::OPEN);  // already open: refused
+  CHECK(s.g.phase() == Phase::IDLE);
+}
+
+static void test_two_leaves_resume_uses_position_estimate() {
+  Sim s = two_sim(LimitMode::NONE);
+  close_by_time(s);
+  s.cmd(Cmd::OPEN);
+  s.run_until([](const Sim &x) { return x.g.outputs().n; }, 10000);
+  s.run(2000);  // leaf 1 ran 2 s of 5, leaf 2 1 s of 4
+  s.cmd(Cmd::STOP);
+  s.run_until(sim_idle, 1000);
+  CHECK(s.g.state() == State::STOPPED);
+  CHECK(s.g.leaf_pos(0) == 4000 && s.g.leaf_pos(1) == 2500);
+  s.cmd(Cmd::CLOSE);
+  s.run_until(sim_idle, 20000);
+  // closing: leaf 2 leads and runs 2500/10000 * 4 s + margin, leaf 1 starts 500 ms later for 2 s + margin
+  CHECK(s.n2_off - s.n2_on == 1000 + 500);
+  CHECK(s.n_off - s.n_on == 2000 + 500 && s.n_on - s.n2_on == 500);
+  CHECK(s.g.state() == State::CLOSED);
+}
+
+static void test_two_leaves_pedestrian_moves_leaf1_only() {
+  Config c = two_cfg(LimitMode::NONE);
+  c.pedestrian_ms = 2000;
+  Sim s(c);
+  s.in.limit_close = false;
+  close_by_time(s);
+  s.n2_ever = false;
+  s.run(100);
+  s.cmd(Cmd::PEDESTRIAN);
+  s.run_until(sim_idle, 20000);
+  CHECK(s.g.state() == State::PEDESTRIAN_OPEN && !s.n2_ever && s.n_off - s.n_on == 2000);
+  CHECK(s.g.leaf_pos(0) == 4000 && s.g.leaf_pos(1) == 0);
+  s.cmd(Cmd::PEDESTRIAN);  // only from closed
+  CHECK(s.g.phase() == Phase::IDLE);
+  s.cmd(Cmd::CLOSE);
+  s.run_until([](const Sim &x) { return x.g.outputs().pwr; }, 10000);
+  s.run(60);
+  CHECK(s.g.outputs().n && !s.g.outputs().n2);  // leaf 2 is closed: leaf 1 goes at once, no delay
+  s.run_until(sim_idle, 20000);
+  CHECK(!s.n2_ever && s.g.state() == State::CLOSED);
+  s.run(100);
+  s.cmd(Cmd::PEDESTRIAN);  // CLOSED reached again: allowed once more
+  CHECK(s.g.phase() != Phase::IDLE);
+}
+
+static void test_two_leaves_open_during_pedestrian_moves_leaf2() {
+  Config c = two_cfg(LimitMode::NONE);
+  c.pedestrian_ms = 3000;
+  Sim s(c);
+  s.in.limit_close = false;
+  close_by_time(s);
+  s.run(100);
+  s.cmd(Cmd::PEDESTRIAN);
+  s.run_until([](const Sim &x) { return x.g.outputs().n; }, 10000);
+  s.run(500);
+  s.cmd(Cmd::OPEN);  // goes all the way: leaf 2 joins after delay_open
+  s.run(400);
+  CHECK(!s.g.outputs().n2);
+  s.run(200);
+  CHECK(s.g.outputs().n2);
+  s.run_until(sim_idle, 20000);
+  CHECK(s.g.state() == State::OPEN && s.n_off - s.n_on == 5000);
+}
+
+static void test_two_leaves_photocell_reverse_reopens_from_estimate() {
+  Sim s = two_sim(LimitMode::NONE);
+  close_by_time(s);
+  s.cmd(Cmd::OPEN);
+  s.run_until(sim_idle, 20000);
+  CHECK(s.g.state() == State::OPEN);
+  s.cmd(Cmd::CLOSE);
+  s.run_until([](const Sim &x) { return x.g.outputs().n; }, 10000);  // leaf 1 starts 500 ms after leaf 2
+  s.run(990);  // the beam is seen on the next step: leaf 2 closed 1.5 s, leaf 1 1 s
+  s.in.photo1 = true;
+  s.run(100);
+  s.in.photo1 = false;
+  CHECK(!s.g.outputs().n && !s.g.outputs().n2);
+  CHECK(s.g.leaf_pos(0) == 8000 && s.g.leaf_pos(1) == 6250);
+  s.run_until(sim_idle, 30000);
+  CHECK(s.g.state() == State::OPEN);
+  CHECK(s.n_off - s.n_on == 1000 + 500 && s.n2_off - s.n2_on == 1500 + 500);
+}
+
+static void test_two_leaves_shared_limits() {
+  Sim s = two_sim(LimitMode::SHARED);
+  s.in.limit_close = true;
+  s.run(100);
+  CHECK(s.g.state() == State::CLOSED);
+  s.cmd(Cmd::OPEN);
+  s.run_until([](const Sim &x) { return x.g.outputs().n; }, 10000);
+  s.in.limit_close = false;
+  s.run(3000);
+  CHECK(s.g.outputs().n && s.g.outputs().n2);
+  s.in.limit_open = true;  // all leaves open: stop everything
+  s.run(100);
+  CHECK(!s.g.outputs().n && !s.g.outputs().n2 && !s.g.outputs().pwr);
+  CHECK(s.g.state() == State::OPEN && !s.g.timeout_fault());
+
+  // No limit seen: each leaf stops at its time + margin, then timeout.
+  s.cmd(Cmd::CLOSE);
+  s.in.limit_open = false;
+  s.run_until(sim_idle, 30000);
+  CHECK(s.n2_off - s.n2_on == 4000 + 500 && s.n_off - s.n_on == 5000 + 500);
+  CHECK(s.g.state() == State::STOPPED && s.g.timeout_fault() && (s.g.take_events() & EV_TIMEOUT));
+  CHECK(!s.g.leaf_pos_known(0) && !s.g.leaf_pos_known(1));
+}
+
+static void test_two_leaves_per_leaf_limits() {
+  Sim s = two_sim(LimitMode::PER_LEAF);
+  s.in.leaf_end1 = s.in.leaf_end2 = true;
+  s.run(100);
+  CHECK(s.g.state() == State::UNKNOWN);
+  // Unknown position, contacts never released: the leaves were already open.
+  s.cmd(Cmd::OPEN);
+  s.run_until(sim_idle, 20000);
+  CHECK(s.g.state() == State::OPEN && !s.g.timeout_fault());
+  CHECK(s.n_off - s.n_on == kLeafReleaseMs && s.n2_off - s.n2_on == kLeafReleaseMs);
+  s.cmd(Cmd::OPEN);  // known open, contacts active: refused
+  CHECK(s.g.phase() == Phase::IDLE);
+
+  s.cmd(Cmd::CLOSE);
+  s.run_until([](const Sim &x) { return x.g.outputs().n2; }, 10000);
+  s.run(200);
+  s.in.leaf_end2 = false;  // leaf 2 leaves its end
+  s.run(400);
+  s.in.leaf_end1 = false;
+  s.run(1000);
+  s.in.leaf_end2 = true;  // leaf 2 closed
+  s.run(20);
+  CHECK(!s.g.outputs().n2 && s.g.outputs().n && s.g.outputs().pwr);
+  s.run(1000);
+  s.in.leaf_end1 = true;
+  s.run_until(sim_idle, 1000);
+  CHECK(s.g.state() == State::CLOSED && !s.g.timeout_fault());
+
+  // Known closed, contact never released while opening: timeout, not "already there".
+  s.cmd(Cmd::OPEN);
+  s.run_until(sim_idle, 30000);
+  CHECK(s.g.timeout_fault() && s.g.state() == State::STOPPED);
+  CHECK(s.n_off - s.n_on == 5000 + 500 && s.n2_off - s.n2_on == 4000 + 500);
+}
+
+static void test_two_leaves_per_leaf_moved_by_hand() {
+  Sim s = two_sim(LimitMode::PER_LEAF);
+  s.in.leaf_end1 = s.in.leaf_end2 = true;
+  s.cmd(Cmd::CLOSE);
+  s.run_until(sim_idle, 20000);
+  CHECK(s.g.state() == State::CLOSED);
+  s.in.leaf_end1 = false;
+  s.run(100);
+  CHECK(s.g.state() == State::STOPPED && !s.g.leaf_pos_known(0) && s.g.leaf_pos_known(1));
+}
+
+static void test_two_leaves_aux_is_neutral2() {
+  Config c = two_cfg(LimitMode::NONE);
+  c.aux_mode = AuxMode::COURTESY;
+  Sim s(c);
+  s.in.limit_close = false;
+  s.cmd(Cmd::AUX);
+  s.cmd(Cmd::STOP);
+  s.run(100);
+  CHECK(!s.g.outputs().aux);  // also checked on every step
+  c.aux_mode = AuxMode::MANUAL;
+  c.leaves = 1;
+  s.g.set_config(c);
+  s.cfg = c;
+  s.cmd(Cmd::AUX);
+  s.run(20);
+  CHECK(s.g.outputs().aux);
+  c.leaves = 2;
+  s.g.set_config(c);  // switching to 2 leaves drops the manual AUX
+  s.cfg = c;
+  s.run(20);
+  CHECK(!s.g.outputs().aux && s.g.state() == State::UNKNOWN);
+}
+
+static void test_settings_two_leaves_and_migration() {
+  Settings s;
+  s.leaves = 2;
+  s.limit_mode = LimitMode::PER_LEAF;
+  CHECK(s.validate() == nullptr);
+  Settings a = s;
+  a.open2_ms = 500;
+  CHECK(a.validate() != nullptr);
+  a = s;
+  a.limit_mode = static_cast<LimitMode>(7);
+  CHECK(a.validate() != nullptr);
+  a = s;
+  a.leaves = 1;
+  CHECK(a.wiring_differs(s));  // leaves and limit use change only with the motor idle
+  a = s;
+  a.limit_mode = LimitMode::SHARED;
+  CHECK(a.wiring_differs(s));
+  uint8_t v = 0;
+  CHECK(value_of(kLimitModeNames, "per_leaf", v) && v == static_cast<uint8_t>(LimitMode::PER_LEAF));
+
+  Config c;
+  s.open2_ms = 7000;
+  s.close2_ms = 8000;
+  s.delay_open_ms = 1500;
+  s.apply_to(c);
+  CHECK(c.leaves == 2 && c.limit_mode == LimitMode::PER_LEAF && c.open2_ms == 7000 && c.close2_ms == 8000 &&
+        c.delay_open_ms == 1500);
+
+  // v1 blob (the old layout is the prefix of the new one): user values kept, leaf 2 times = leaf 1.
+  Settings old;
+  old.version = 1;
+  old.open_ms = 18000;
+  old.close_ms = 19000;
+  old.action[0] = Action::PEDESTRIAN;
+  old.not_closed_alert_ms = 120000;
+  uint8_t blob[kV1Size];
+  std::memcpy(blob, &old, kV1Size);
+  Settings defaults;
+  defaults.open2_ms = 1;  // must be overwritten
+  Settings m = Settings::migrate_v1(blob, defaults);
+  CHECK(m.version == Settings::kVersion && m.open_ms == 18000 && m.close_ms == 19000);
+  CHECK(m.open2_ms == 18000 && m.close2_ms == 19000 && m.limit_mode == LimitMode::NONE);
+  CHECK(m.action[0] == Action::PEDESTRIAN && m.not_closed_alert_ms == 120000 && m.validate() == nullptr);
+}
+
+// ---- photocell WAIT: pause and resume (opening), reverse once clear (closing) ----
+
+static Config wait_cfg() {
+  Config c = Sim::default_cfg();
+  c.photo_opening[0] = PhotoMode::WAIT;
+  c.photo_closing[0] = PhotoMode::WAIT;
+  return c;
+}
+
+static bool motor_on(const Sim &s) { return s.g.outputs().n; }
+
+static void test_photo_pause_and_resume_when_opening() {
+  Sim s(wait_cfg());
+  s.cmd(Cmd::OPEN);
+  s.run_until(motor_on, 10000);
+  s.in.limit_close = false;
+  s.run(1000);
+  s.in.photo1 = true;
+  s.run(100);
+  CHECK(!s.g.outputs().pwr && !s.g.outputs().n && !s.g.outputs().lamp);
+  CHECK(s.g.state() == State::OPENING && s.g.photo_waiting() && (s.g.take_events() & EV_PHOTO_WAIT));
+  s.run(10000);  // beam still busy: stays paused
+  CHECK(!s.g.outputs().pwr && s.g.photo_waiting());
+  s.in.photo1 = false;
+  s.run(kPhotoClearMs - 100);
+  CHECK(!s.g.outputs().lamp);  // must stay clear kPhotoClearMs
+  s.run(200);
+  CHECK(s.g.outputs().lamp && !s.g.photo_waiting() && s.g.state() == State::OPENING);
+  s.run_until(motor_on, 10000);
+  CHECK(s.g.outputs().dir_open);
+  s.in.limit_open = true;
+  s.run(200);
+  CHECK(s.g.state() == State::OPEN);
+}
+
+static void test_photo_wait_clear_restarts_after_flicker() {
+  Sim s(wait_cfg());
+  s.cmd(Cmd::OPEN);
+  s.run_until(motor_on, 10000);
+  s.in.limit_close = false;
+  s.in.photo1 = true;
+  s.run(100);
+  s.in.photo1 = false;
+  s.run(800);
+  s.in.photo1 = true;  // busy again before kPhotoClearMs: count again
+  s.run(50);
+  s.in.photo1 = false;
+  s.run(800);
+  CHECK(!s.g.outputs().lamp && s.g.photo_waiting());
+  s.run(300);
+  CHECK(s.g.outputs().lamp);
+}
+
+static void test_photo_reverse_when_clear_while_closing() {
+  Sim s(wait_cfg());
+  closing_with(s);
+  s.in.photo1 = true;
+  s.run(100);
+  CHECK(!s.g.outputs().pwr && s.g.photo_waiting() && s.g.state() == State::OPENING);
+  s.run(8000);  // does not reopen onto the obstacle
+  CHECK(!s.g.outputs().pwr && !s.g.outputs().lamp);
+  s.in.photo1 = false;
+  s.run(kPhotoClearMs + 50);
+  CHECK(s.g.outputs().lamp);
+  s.run_until(motor_on, 10000);
+  CHECK(s.g.outputs().dir_open && s.g.state() == State::OPENING);
+}
+
+static void test_photo_wait_cancelled_by_command() {
+  for (int c = 0; c < 3; c++) {
+    Sim s(wait_cfg());
+    closing_with(s);
+    s.in.photo1 = true;
+    s.run(100);
+    CHECK(s.g.photo_waiting());
+    s.cmd(c == 0 ? Cmd::STOP : c == 1 ? Cmd::TOGGLE : Cmd::PEDESTRIAN);
+    if (c == 2) {  // pedestrian is refused while moving and leaves the pause alone
+      CHECK(s.g.photo_waiting());
+      continue;
+    }
+    CHECK(!s.g.photo_waiting() && s.g.state() == State::STOPPED);
+    s.in.photo1 = false;
+    s.run(5000);
+    CHECK(!s.g.outputs().lamp && !s.g.outputs().pwr && s.g.state() == State::STOPPED);
+  }
+}
+
+static void test_photo_wait_no_auto_close_and_ranking() {
+  Config c = wait_cfg();
+  c.auto_close_ms = 5000;
+  c.auto_close_scope = AutoCloseScope::ALWAYS;
+  c.photo_closing[1] = PhotoMode::REVERSE;
+  Sim s(c);
+  closing_with(s);
+  s.in.photo1 = true;  // WAIT
+  s.in.photo2 = true;  // REVERSE: WAIT wins
+  s.run(100);
+  CHECK(s.g.photo_waiting());
+  s.in.photo2 = false;  // only the cell that asked to wait matters
+  s.run(20000);         // and no auto-close while paused
+  CHECK(!s.g.outputs().pwr && !s.g.outputs().lamp && s.g.photo_waiting());
+}
+
+static void test_photo_pause_resumes_pedestrian_with_remaining_time() {
+  Config c = wait_cfg();
+  c.pedestrian_ms = 3000;
+  Sim s(c);
+  s.run(100);
+  s.cmd(Cmd::PEDESTRIAN);
+  s.run_until(motor_on, 10000);
+  s.in.limit_close = false;
+  s.run(1000);
+  s.in.photo1 = true;
+  s.run(10);
+  CHECK(!s.g.outputs().n && s.g.photo_waiting());
+  s.in.photo1 = false;
+  s.run(kPhotoClearMs + 50);
+  s.run_until(motor_on, 10000);
+  const uint32_t on = s.now;
+  s.run_until(sim_idle, 10000);
+  CHECK(s.g.state() == State::PEDESTRIAN_OPEN);
+  CHECK(s.n_off - on >= 1950 && s.n_off - on <= 2050);  // the 2 s left, not 3 s again
+}
+
+static void test_two_leaves_photo_pause_resumes_from_estimate() {
+  Config c = two_cfg(LimitMode::NONE);
+  c.photo_opening[0] = PhotoMode::WAIT;
+  Sim s(c);
+  s.in.limit_close = false;
+  close_by_time(s);
+  s.cmd(Cmd::OPEN);
+  s.run_until(motor_on, 10000);
+  s.run(1990);
+  s.in.photo1 = true;
+  s.run(10);  // leaf 1 ran 2 s of 5, leaf 2 1 s of 4
+  CHECK(s.g.photo_waiting() && s.g.leaf_pos(0) == 4000 && s.g.leaf_pos(1) == 2500);
+  s.in.photo1 = false;
+  s.run_until([](const Sim &x) { return !x.g.photo_waiting(); }, 5000);
+  s.run_until(sim_idle, 30000);
+  CHECK(s.g.state() == State::OPEN);
+  CHECK(s.n_off - s.n_on == 3000 + 500 && s.n2_off - s.n2_on == 3000 + 500);  // 3 s left each, + margin
+}
+
 int main() {
   test_open_close_cycle();
   test_dir_interlock_on_reverse();
@@ -550,6 +979,23 @@ int main() {
   test_aux_lock_pulses_only_when_opening();
   test_settings_validation();
   test_settings_names_and_apply();
+  test_two_leaves_by_time_cycle();
+  test_two_leaves_resume_uses_position_estimate();
+  test_two_leaves_pedestrian_moves_leaf1_only();
+  test_two_leaves_open_during_pedestrian_moves_leaf2();
+  test_two_leaves_photocell_reverse_reopens_from_estimate();
+  test_two_leaves_shared_limits();
+  test_two_leaves_per_leaf_limits();
+  test_two_leaves_per_leaf_moved_by_hand();
+  test_two_leaves_aux_is_neutral2();
+  test_settings_two_leaves_and_migration();
+  test_photo_pause_and_resume_when_opening();
+  test_photo_wait_clear_restarts_after_flicker();
+  test_photo_reverse_when_clear_while_closing();
+  test_photo_wait_cancelled_by_command();
+  test_photo_wait_no_auto_close_and_ranking();
+  test_photo_pause_resumes_pedestrian_with_remaining_time();
+  test_two_leaves_photo_pause_resumes_from_estimate();
   std::puts("all tests passed");
   return 0;
 }

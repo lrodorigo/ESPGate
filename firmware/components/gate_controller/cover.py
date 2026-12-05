@@ -30,7 +30,7 @@ CONF_DIR_TO_L_DELAY = "dir_to_l_delay"
 CONF_L_TO_N_DELAY = "l_to_n_delay"
 
 # Must match gate::PhotoMode in gate_logic.h
-PHOTO_MODES = {"ignore": 0, "block": 1, "reverse": 2}
+PHOTO_MODES = {"ignore": 0, "block": 1, "reverse": 2, "wait": 3}
 
 ms = cv.positive_time_period_milliseconds
 
@@ -61,7 +61,7 @@ CONFIG_SCHEMA = (
             ),
             cv.Optional(CONF_DIR_TO_L_DELAY, default="50ms"): ms,
             cv.Optional(CONF_L_TO_N_DELAY, default="50ms"): ms,
-            # photoN_closing / photoN_opening: ignore | block | reverse
+            # photoN_closing / photoN_opening: ignore | block | reverse | wait (stop, open when the beam is clear)
             **{
                 cv.Optional(f"photo{n}_{d}", default=default): cv.one_of(
                     *PHOTO_MODES, lower=True

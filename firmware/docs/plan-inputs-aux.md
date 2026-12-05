@@ -1,6 +1,6 @@
 # Piano: ingressi RF, pulsanti B1/B2, AUX, modalità 1/2 ante
 
-Da implementare a tappe, una per volta, ognuna con test host e compilazione verde. Stato: **solo piano**.
+Da implementare a tappe, una per volta, ognuna con test host e compilazione verde. Stato: tappe 1–8 implementate (2 ante: vedi `state-machine.md` sezione 8); manca la 9, le prove a banco.
 
 ## 1. Azioni comuni
 

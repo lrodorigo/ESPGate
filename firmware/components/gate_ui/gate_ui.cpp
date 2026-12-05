@@ -83,11 +83,14 @@ const char *parse_settings(JsonObject o, Settings &s) {
   r.pick("aux_mode", gate_fsm::kAuxNames, s.aux_mode);
   r.pick("limit_map", gate_fsm::kLimitNames, s.limits_swapped);
   r.pick("dir_map", gate_fsm::kDirNames, s.dir1_opens);
+  r.pick("limit_mode", gate_fsm::kLimitModeNames, s.limit_mode);
   r.pick("auto_close_scope", gate_fsm::kScopeNames, s.auto_close_scope);
   r.seconds("delay_open", s.delay_open_ms);
   r.seconds("delay_close", s.delay_close_ms);
   r.seconds("open_s", s.open_ms);
   r.seconds("close_s", s.close_ms);
+  r.seconds("open2_s", s.open2_ms);
+  r.seconds("close2_s", s.close2_ms);
   r.seconds("margin_s", s.margin_ms);
   r.seconds("preflash_s", s.preflash_ms);
   r.millis_("blink_ms", s.blink_ms);
@@ -117,11 +120,14 @@ void write_settings(JsonObject root, const Settings &s) {
   root["aux_mode"] = gate_fsm::name_of(gate_fsm::kAuxNames, static_cast<uint8_t>(s.aux_mode));
   root["limit_map"] = gate_fsm::name_of(gate_fsm::kLimitNames, s.limits_swapped ? 1 : 0);
   root["dir_map"] = gate_fsm::name_of(gate_fsm::kDirNames, s.dir1_opens ? 1 : 0);
+  root["limit_mode"] = gate_fsm::name_of(gate_fsm::kLimitModeNames, static_cast<uint8_t>(s.limit_mode));
   root["auto_close_scope"] = gate_fsm::name_of(gate_fsm::kScopeNames, static_cast<uint8_t>(s.auto_close_scope));
   root["delay_open"] = s.delay_open_ms / 1000.0;
   root["delay_close"] = s.delay_close_ms / 1000.0;
   root["open_s"] = s.open_ms / 1000.0;
   root["close_s"] = s.close_ms / 1000.0;
+  root["open2_s"] = s.open2_ms / 1000.0;
+  root["close2_s"] = s.close2_ms / 1000.0;
   root["margin_s"] = s.margin_ms / 1000.0;
   root["preflash_s"] = s.preflash_ms / 1000.0;
   root["blink_ms"] = s.blink_ms;
@@ -148,11 +154,37 @@ void GateUI::handleBody(AsyncWebServerRequest *request, uint8_t *data, size_t le
   if (!this->body_too_big_) this->body_.append(reinterpret_cast<const char *>(data), len);
 }
 
+// The ESP-IDF web server only reads form-urlencoded bodies (up to 1 KB) and never calls handleBody():
+// a JSON POST falls back to the plain handler with the body still unread, so read it from the socket here.
+bool GateUI::read_body_(AsyncWebServerRequest *request) {
+#ifdef USE_ESP_IDF
+  httpd_req_t *r = *request;
+  const size_t len = r->content_len;
+  this->body_.clear();
+  this->body_too_big_ = len > MAX_BODY;
+  if (this->body_too_big_ || len == 0) return false;
+  this->body_.resize(len);
+  size_t got = 0;
+  int timeouts = 0;
+  while (got < len) {
+    const int n = httpd_req_recv(r, &this->body_[got], len - got);
+    if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 3) continue;
+    if (n <= 0) {
+      this->body_.clear();
+      return false;
+    }
+    got += n;
+  }
+#endif
+  return !this->body_.empty();
+}
+
 void GateUI::config_post_(AsyncWebServerRequest *request) {
 #ifdef USE_GATE_CONTROLLER
+  const bool ok = this->read_body_(request);
   const std::string body = std::move(this->body_);
   this->body_.clear();
-  if (this->body_too_big_ || body.empty()) {
+  if (!ok || this->body_too_big_ || body.empty()) {
     request->send(400, "text/plain", "richiesta non valida");
     return;
   }
@@ -226,7 +258,7 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
       out["n"] = o.n;
       out["dir"] = o.dir_open;
       out["lamp"] = o.lamp;
-      out["aux"] = o.aux;
+      out["aux"] = c->aux_active();  // the relay: AUX function, or the leaf 2 neutral with 2 leaves
       root["version"] = __DATE__;
 #else
       root["state"] = this->state_;
@@ -277,6 +309,9 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
         root["photo2_opening"] = "block";
         root["open_s"] = 25;
         root["close_s"] = 25;
+        root["open2_s"] = 25;
+        root["close2_s"] = 25;
+        root["limit_mode"] = "none";
         root["auto_close_s"] = 0;
         root["b1_action"] = "toggle";
         root["b2_action"] = "close";

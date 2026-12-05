@@ -86,9 +86,9 @@ std::string GateController::command_reply(gate_fsm::Cmd c) {
   using gate_fsm::State;
   if (this->logic_ == nullptr) return "Non pronto";
   const State before = this->logic_->state();
-  const bool moving_before = this->logic_->phase() != Phase::IDLE;
+  const bool moving_before = !this->idle();
   this->command(c);
-  const bool moving_after = this->logic_->phase() != Phase::IDLE;
+  const bool moving_after = !this->idle();
   switch (c) {
     case Cmd::OPEN:
       if (before == State::OPEN) return "Già aperto";
@@ -135,7 +135,6 @@ void GateController::push_settings_() {
   this->settings_.apply_to(c);
   this->logic_->set_config(c);
   this->lamp_blink_ms_ = this->settings_.blink_ms;
-  if (this->settings_.leaves == 2) ESP_LOGW(TAG, "2 leaves selected: only leaf 1 is driven, AUX stays off");
 }
 
 const char *GateController::apply_settings(const gate_fsm::Settings &s) {
@@ -157,15 +156,22 @@ gate_fsm::Inputs GateController::read_inputs_() const {
   auto *lim_close = this->settings_.limits_swapped ? this->limit_open_ : this->limit_close_;
   in.limit_open = lim_open != nullptr && lim_open->state;
   in.limit_close = lim_close != nullptr && lim_close->state;
+  // 2 leaves, one contact per leaf: the same swap says which input belongs to leaf 1.
+  in.leaf_end1 = in.limit_open;
+  in.leaf_end2 = in.limit_close;
   return in;
 }
 
 void GateController::apply_outputs_(bool force) {
   const gate_fsm::Outputs &o = this->logic_->outputs();
-  // Order matters when several relays change in the same tick: N opens first, N closes last.
+  // With 2 leaves the AUX relay is the neutral of leaf 2 (AUX COM wired to N).
+  const bool two = this->settings_.leaves == 2;
+  const bool aux = two ? o.n2 : o.aux;
+  // Order matters when several relays change in the same tick: neutrals open first, close last.
   if (force || o.n != this->applied_.n) {
     if (!o.n) this->n_->set_state(false);
   }
+  if (this->aux_ != nullptr && (force || aux != this->aux_level_) && !aux) this->aux_->set_state(false);
   if (force || o.pwr != this->applied_.pwr) this->pwr_->set_state(o.pwr);
   const bool dir = o.dir_open != this->settings_.dir1_opens;
   if (force || dir != this->dir_level_) this->dir_->set_state(dir);
@@ -173,12 +179,10 @@ void GateController::apply_outputs_(bool force) {
   if (force || o.n != this->applied_.n) {
     if (o.n) this->n_->set_state(true);
   }
+  if (this->aux_ != nullptr && (force || aux != this->aux_level_) && aux) this->aux_->set_state(true);
+  this->aux_level_ = aux;
   if (o.lamp && !this->applied_.lamp) this->lamp_on_since_ = millis();
   this->applied_ = o;
-  // With 2 leaves AUX is the neutral of leaf 2, which is not driven yet.
-  const bool aux = o.aux && this->settings_.leaves == 1;
-  if (this->aux_ != nullptr && (force || aux != this->aux_level_)) this->aux_->set_state(aux);
-  this->aux_level_ = aux;
   this->apply_lamp_(force);
 }
 
@@ -194,11 +198,27 @@ void GateController::setup() {
   this->settings_ = gate_fsm::Settings::from_config(this->cfg_, this->lamp_blink_ms_);
   this->pref_ = global_preferences->make_preference<gate_fsm::Settings>(fnv1_hash("gate_settings"));
   gate_fsm::Settings saved;
+  struct V1Blob {
+    uint8_t data[gate_fsm::kV1Size];
+  };
+  V1Blob v1;
+  ESPPreferenceObject pref_v1 = global_preferences->make_preference<V1Blob>(fnv1_hash("gate_settings"));
   if (this->pref_.load(&saved)) {
-    if (saved.version == this->settings_.version && saved.validate() == nullptr) {
+    if (saved.version == gate_fsm::Settings::kVersion && saved.validate() == nullptr) {
       this->settings_ = saved;
     } else {
       ESP_LOGW(TAG, "Stored settings are invalid, using the YAML defaults");
+    }
+  } else if (pref_v1.load(&v1) && v1.data[0] == 1) {
+    // Firmware update from the 1-leaf layout: keep the user's settings.
+    saved = gate_fsm::Settings::migrate_v1(v1.data, this->settings_);
+    if (saved.validate() == nullptr) {
+      this->settings_ = saved;
+      this->pref_.save(&this->settings_);
+      global_preferences->sync();
+      ESP_LOGI(TAG, "Settings migrated from v1");
+    } else {
+      ESP_LOGW(TAG, "Stored v1 settings are invalid, using the YAML defaults");
     }
   }
   gate_fsm::Config c = this->cfg_;
@@ -235,9 +255,12 @@ void GateController::check_events_(uint32_t now) {
     if (this->settings_.notify_timeout)
       this->notify_(N_TIMEOUT, "Timeout di corsa: il cancello si è fermato senza raggiungere il finecorsa");
   }
-  if ((ev & (gate_fsm::EV_PHOTO_BLOCK | gate_fsm::EV_PHOTO_REVERSE)) && this->settings_.notify_photo)
-    this->notify_(N_PHOTO, (ev & gate_fsm::EV_PHOTO_REVERSE) ? "Fotocellula intervenuta: il cancello ha invertito"
-                                                              : "Fotocellula intervenuta: il cancello si è fermato");
+  if ((ev & (gate_fsm::EV_PHOTO_BLOCK | gate_fsm::EV_PHOTO_REVERSE | gate_fsm::EV_PHOTO_WAIT)) &&
+      this->settings_.notify_photo)
+    this->notify_(N_PHOTO, (ev & gate_fsm::EV_PHOTO_WAIT)
+                               ? "Fotocellula intervenuta: il cancello è in pausa e aprirà quando il fascio è libero"
+                           : (ev & gate_fsm::EV_PHOTO_REVERSE) ? "Fotocellula intervenuta: il cancello ha invertito"
+                                                               : "Fotocellula intervenuta: il cancello si è fermato");
 
   if (this->logic_->state() == gate_fsm::State::CLOSED) {
     this->not_closed_armed_ = false;
@@ -309,7 +332,8 @@ void GateController::control(const cover::CoverCall &call) {
 
 void GateController::dump_config() {
   LOG_COVER("", "Gate Controller", this);
-  ESP_LOGCONFIG(TAG, "  AUX output: %s", this->aux_ != nullptr ? "yes" : "no");
+  ESP_LOGCONFIG(TAG, "  AUX output: %s, leaves: %u", this->aux_ != nullptr ? "yes" : "no",
+                (unsigned) this->settings_.leaves);
   ESP_LOGCONFIG(TAG,
                 "  Open/close duration: %u/%u ms, pre-flash: %u ms, auto-close: %u ms\n"
                 "  Off before DIR: %u ms, DIR->L delay: %u ms, L->N delay: %u ms, lamp blink: %u ms",

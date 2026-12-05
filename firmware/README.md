@@ -1,6 +1,6 @@
 # ESPGate firmware (ESPHome)
 
-Firmware per la scheda ESPGate: automazione di cancelli scorrevoli e a battente con motore a 230 V, finecorsa, fotocellule, pulsanti, ricevitore RF e lampeggiante. È un insieme di **external component ESPHome in C++** pilotati da un file YAML sottile: la logica di movimento (macchina a stati) non dipende da ESPHome ed è testabile sul PC. Si ottengono Wi-Fi, OTA, API Home Assistant e logger da ESPHome, più una **pagina web di configurazione** (`gate_ui`) e un **bot Telegram** (`gate_telegram`).
+Firmware per la scheda ESPGate: automazione di cancelli scorrevoli e a battente (1 o 2 ante) con motori a 230 V, finecorsa, fotocellule, pulsanti, ricevitore RF e lampeggiante. È un insieme di **external component ESPHome in C++** pilotati da un file YAML sottile: la logica di movimento (macchina a stati) non dipende da ESPHome ed è testabile sul PC. Si ottengono Wi-Fi, OTA, API Home Assistant e logger da ESPHome, più una **pagina web di configurazione** (`gate_ui`) e un **bot Telegram** (`gate_telegram`).
 
 Stato dei lavori e cose non ancora implementate: sezione [11](#11-stato-e-limiti-noti).
 
@@ -42,19 +42,30 @@ Principio chiave: `gate_logic` riceve `tick(now_ms, inputs)` e `command(cmd, now
 |---|---|---|
 | `relay_pwr` (MOTOR PWR) | 16 | Fase L: abilitazione del motore |
 | `relay_dir` (MOTOR DIR) | 7 | Direzione: relè con contatti DIR1 e DIR2, in comune alle ante |
-| `relay_n1` | 15 | Neutro motore (anta 1). **Unico relè che commuta sotto carico** |
+| `relay_n1` | 15 | Neutro motore 1 (anta 1). I neutri sono **gli unici relè che commutano sotto carico** |
 | `relay_lamp` | 6 | SSR del lampeggiante |
-| `relay_aux` | 5 | Contatto libero AUX (neutro anta 2 con 2 ante, quando sarà implementato) |
-| `status_led` | 4 | LED verde di stato |
+| `relay_aux` | 5 | Contatto libero AUX con 1 anta; con 2 ante è il neutro motore 2 (`AUX COM` collegato a `N`) |
+| `status_led` | 4 | LED verde di stato (vedi sotto) |
 
 Solo il componente `gate_controller` pilota i relè: l'interblocco non si può aggirare da Home Assistant.
+
+### LED di stato (STATUS)
+
+Pilotato da un `interval` in `espgate.yaml`. Se valgono più condizioni, vince la prima della tabella:
+
+| LED | Significato |
+|---|---|
+| Heartbeat (due impulsi brevi ogni 1,2 s) | Operazione in corso: cancello in movimento, anche nel pre-lampeggio, o in pausa per una fotocellula |
+| Lampeggio veloce (100/100 ms) | AP di configurazione "ESPGate" attivo |
+| Lampeggio lento (500/500 ms) | Non connesso al Wi-Fi di casa |
+| Fisso | Connesso al Wi-Fi |
 
 ### Ingressi (optoisolati a 24 V, con filtro di rimbalzo)
 
 | Ingresso | GPIO | Polarità | Note |
 |---|---|---|---|
 | Fotocellula 1 / 2 (P1, P2) | 9 / 10 | attivi LOW | filtro 30 ms |
-| Finecorsa ingresso 1 / 2 (L1, L2) | 12 / 11 | attivi LOW | quale apre e quale chiude si sceglie da UI |
+| Finecorsa ingresso 1 / 2 (L1, L2) | 12 / 11 | attivi LOW | quale apre e quale chiude (o quale anta) si sceglie da UI |
 | Pulsante B1 / B2 | 38 / 39 | attivi HIGH (misurato a banco) | filtro 40 ms |
 | RF 1 / 2 / 3 / 4 | 14 / 21 / 40 / 41 | attivi LOW (da verificare a banco) | pull-up esterno, nessun filtro: c'è l'anti-ripetizione |
 
@@ -69,6 +80,7 @@ Regole (invarianti, coperte dai test host ad ogni passo di 10 ms):
 3. **Inversione di marcia** = stop (regola 1) → pausa di almeno 2 s con motore fermo → cambio `DIR` → avvio. Vale per qualsiasi azione che inverta il verso.
 4. **Boot e reset:** tutti i relè OFF, e `off_before_dir` conta dall'accensione.
 5. Il neutro è l'unico relè che interrompe corrente: vedi gli snubber RC sui contatti nel README principale del progetto.
+6. **Con 2 ante** `L` e `DIR` sono in comune e ogni anta ha il suo neutro (N1 = GPIO15, N2 = relè AUX). Un'anta parte chiudendo il suo neutro (con `L` già chiuso) e si ferma aprendolo; `L` si apre solo dopo che **tutti** i neutri sono aperti, e `DIR` cambia solo con `L` e tutti i neutri aperti da `off_before_dir`.
 
 Prima di ogni movimento c'è il **pre-lampeggio** (`preflash`, default 3 s): il lampeggiante è acceso e i relè di potenza non vengono toccati.
 
@@ -84,7 +96,7 @@ comando → pre-lampeggio → (attesa che L e N siano aperti da off_before_dir)
 | Stato (API) | Significato |
 |---|---|
 | `unknown` | Posizione non nota (all'accensione senza finecorsa, o entrambi attivi) |
-| `closed` / `open` | Finecorsa Chiusura / Apertura attivo a motore fermo |
+| `closed` / `open` | Finecorsa Chiusura / Apertura attivo a motore fermo (con 2 ante senza finecorsa comuni: tutte e due le ante a fine corsa, vedi 5.9) |
 | `opening` / `closing` | Comando accettato: dal pre-lampeggio fino allo stop |
 | `stopped` | Fermo a metà corsa (stop, fotocellula, timeout) |
 | `pedestrian` | "Aperto pedonale": il pedonale ha finito il suo tempo e nessun finecorsa è attivo |
@@ -101,11 +113,20 @@ Fasi interne (pre-lampeggio, attesa DIR, assestamento DIR, avvio L, corsa, stop 
 
 ### 5.2 Fotocellule
 
-Per ciascuna fotocellula, separatamente in apertura e in chiusura, la modalità è `ignore` (Disabilitata), `block` (Blocca) o `reverse` (Inverti). Default: in chiusura `reverse`, in apertura `block`.
+Per ciascuna fotocellula, separatamente in apertura e in chiusura, la modalità è una di queste. Default: in chiusura `reverse`, in apertura `block`.
+
+| Modalità | In chiusura | In apertura |
+|---|---|---|
+| `ignore` (Disabilitata) | nessuna reazione | nessuna reazione |
+| `block` (Blocca) | ferma; serve un nuovo comando | ferma; serve un nuovo comando |
+| `reverse` (Inverti) | ferma e riapre subito | come `block` |
+| `wait` | **Inverti a fascio libero**: ferma e riapre solo quando il fascio è libero da 1 s | **Pausa e ripresa**: ferma e riprende ad aprire quando il fascio è libero da 1 s |
+
+Con `wait` il cancello resta in stato `opening` durante la pausa, con motore e lampeggiante spenti; la ripartenza fa il normale pre-lampeggio e l'attesa di sicurezza dei relè. Conta solo la fotocellula che ha causato la pausa. Durante la pausa non c'è autochiusura; qualsiasi comando (tranne Pedonale e AUX) annulla la ripartenza automatica e prende il suo posto: Stop e Apri-Ferma-Chiudi lasciano il cancello fermo (`stopped`). Un pedonale messo in pausa riprende come pedonale, per il tempo che mancava. Con 2 ante la ripresa usa la stima della posizione. `wait` è utile soprattutto sui battenti, dove riaprire subito spinge l'anta verso chi ha interrotto il fascio.
 
 - In **chiusura** la fotocellula reagisce al livello (finché è interrotta). In **apertura** reagisce solo a una *nuova* interruzione, così un'inversione verso un fascio ancora occupato non viene bloccata subito.
 - `reverse` in apertura equivale a `block`: non si inverte mai da apertura a chiusura.
-- Con più fotocellule interrotte vince la reazione più forte (`reverse` > `block`).
+- Con più fotocellule interrotte vince la reazione più forte (`wait` > `reverse` > `block`).
 - A cancello fermo e fotocellula occupata (e non `ignore`) la chiusura è rifiutata, anche quella automatica, che si riavvia dopo il rilascio.
 
 ### 5.3 Pulsanti e telecomandi: azioni
@@ -167,6 +188,27 @@ Acceso dal pre-lampeggio fino a motore fermo. Con `blink_ms` > 0 lampeggia con q
 
 Entrambe si cambiano **solo a cancello fermo**; altrimenti la UI mostra un errore. Dopo ogni modifica provare un movimento con i LED, senza motore collegato.
 
+### 5.9 Due ante
+
+Si attiva da UI (Tipologia e Cablaggio, "2 ante"). L'installatore deve collegare **`AUX COM` a `N`**: il relè AUX diventa il neutro del motore 2 e la funzione AUX (manuale, cortesia, serratura) e l'azione "AUX" degli ingressi non sono più disponibili.
+
+- **Ordine e ritardi:** in apertura parte l'anta 1 e l'anta 2 parte dopo `delay_open`; in chiusura parte l'anta 2 e l'anta 1 dopo `delay_close`. Se l'anta che deve partire per prima è già a fine corsa, l'altra parte subito.
+- **Tempi per anta:** corsa apertura/chiusura dell'anta 1 (`open_s`, `close_s`) e dell'anta 2 (`open2_s`, `close2_s`). Il timeout di ogni anta parte quando si chiude il suo neutro.
+- **Stima della posizione:** il firmware tiene per ogni anta il tempo percorso (in frazione della corsa). Dopo uno stop, una fotocellula o un'inversione, ogni anta corre solo per il tempo che manca; un'anta già a fine corsa non viene mossa. All'accensione la posizione è ignota e si usa la corsa intera.
+- **Pedonale:** muove solo l'anta 1. Un "Solo apre" durante il pedonale fa partire anche l'anta 2 (rispettando `delay_open`).
+
+**Finecorsa con 2 ante** (scheda Tipologia e Cablaggio, "Finecorsa"):
+
+| Modalità | Uso di L1/L2 | Fine corsa di un'anta | Stato finale |
+|---|---|---|---|
+| **Nessuno: solo a tempo** (default) | non usati | scade il suo tempo: corsa intera, oppure tempo stimato che manca + margine (senza superare la corsa intera) | aperto/chiuso a tempo, senza timeout |
+| **Comuni alle due ante** | Finecorsa Apertura e Chiusura come con 1 anta, contatti NC **in parallelo** (l'ingresso si attiva quando tutte le ante sono arrivate) | tempo che manca + margine | dal finecorsa, che ferma tutto; se nessun finecorsa arriva: `stopped` con timeout |
+| **Uno per anta** | L1 = anta 1, L2 = anta 2 (scambiabili), un solo contatto per anta, uguale in apertura e chiusura | il suo contatto si riattiva dopo essersi rilasciato; timeout a tempo che manca + margine | aperto/chiuso dalla direzione; con un timeout: `stopped` |
+
+Con "Uno per anta" e posizione ignota (all'accensione), un contatto che resta attivo per 3 s dopo la partenza significa che l'anta era già a quella fine corsa: l'anta si ferma e la posizione diventa nota. Se invece la posizione è nota e il contatto non si rilascia, scatta il timeout. A cancello fermo, un contatto che si rilascia (anta mossa a mano) rende ignota la posizione di quell'anta.
+
+Numero di ante e modalità dei finecorsa si cambiano solo a cancello fermo; dopo la modifica lo stato riparte da `unknown`.
+
 ## 6. Configurazione
 
 Due livelli:
@@ -178,15 +220,15 @@ Due livelli:
 
 | Gruppo | Parametro | Valori |
 |---|---|---|
-| Tipo | Ante | 1 o 2 (2 è salvato ma non ancora pilotato, vedi 11) |
+| Tipo | Ante, ritardi anta, finecorsa (2 ante) | 1 o 2; ritardi 0–30 s; Nessuno / Comuni / Uno per anta (vedi 5.9) |
 | Cablaggio | Ingressi finecorsa, Uscite DIR | vedi 5.8 |
-| Tempi | Corsa apertura / chiusura | 1–120 s |
+| Tempi | Corsa apertura / chiusura (anta 1, e anta 2 con 2 ante) | 1–120 s |
 | | Margine timeout | 0–20 s |
 | | Pre-lampeggio | 0–20 s |
 | | Periodo lampeggio | 0–3000 ms (0 = fisso) |
 | Autochiusura | Abilita, dopo, attivazione | 5–600 s; solo da aperto o sempre |
 | Pedonale | Apertura, richiudi dopo | 1–60 s; 0–600 s (0 = no) |
-| Fotocellule | Modalità per cella e direzione | Disabilitata / Blocca / Inverti |
+| Fotocellule | Modalità per cella e direzione | chiusura: Disabilitata / Blocca / Inverti / Inverti a fascio libero; apertura: Disabilitata / Blocca / Pausa e ripresa |
 | Pulsanti e RF | Azione di B1, B2, RF1–RF4; anti-ripetizione RF | vedi 5.3; 0–5 s |
 | AUX | Funzione; spegni dopo; impulso | Manuale / Cortesia / Serratura; 1–3600 s; 0,2–5 s |
 | Rete | Wi-Fi di casa; Telegram (token, chat); notifiche | vedi 7 e 8; avviso non chiuso: 1–1440 min |
@@ -197,7 +239,7 @@ I limiti sono controllati in due posti: nella pagina e nel firmware (`gate_setti
 
 Nel blocco `cover` di `espgate.yaml`: `open_duration`, `close_duration`, `preflash`, `lamp_blink`, `auto_close`, `travel_margin`, `off_before_dir` (min 2 s), `dir_to_l_delay`, `l_to_n_delay`, `photo1_closing`, `photo1_opening`, `photo2_closing`, `photo2_opening`, più i collegamenti a relè e ingressi (`pwr_output`, `dir_output`, `neutral_output`, `lamp_output`, `aux_output`, `limit_open`, `limit_close`, `photo1`, `photo2`, `button`, `button2`, `rf1`–`rf4`).
 
-**Persistenza:** le impostazioni sono un blob in NVS (`gate_settings`). Se la struttura cambia con un aggiornamento del firmware, o i dati non sono validi, il blob viene scartato e tornano i default del YAML (c'è un avviso nei log). Lo stato del relè AUX manuale e i conti alla rovescia (autochiusura, richiusura pedonale, blocco del pedonale) non sono salvati.
+**Persistenza:** le impostazioni sono un blob in NVS (`gate_settings`). I campi nuovi si aggiungono in fondo: un blob della versione precedente (v1, firmware a 1 anta) viene migrato al primo avvio mantenendo i valori, con i tempi dell'anta 2 uguali a quelli dell'anta 1 e finecorsa a 2 ante "Nessuno". Se i dati non sono validi, il blob viene scartato e tornano i default del YAML (c'è un avviso nei log). Lo stato del relè AUX manuale e i conti alla rovescia (autochiusura, richiusura pedonale, blocco del pedonale) non sono salvati.
 
 ## 7. UI web e API
 
@@ -235,6 +277,7 @@ curl -X POST 'http://IP/api/cmd?c=open'
 - `cover` "Gate" (apri, chiudi, stop).
 - `binary_sensor`: Photocell 1/2, Limit 1 (L1), Limit 2 (L2) (gli ingressi fisici, prima della rimappatura), Button 1/2, RF 1–4.
 - `switch` "AUX": agisce solo con la funzione AUX "Manuale" e 1 anta; altrimenti ignora il comando e rimanda lo stato reale.
+- La Diagnostica della UI con 2 ante mostra "Neutro motore 1/2" al posto di "Neutro motore" e "AUX", e con finecorsa "Uno per anta" chiama gli ingressi "Fine corsa anta 1/2".
 
 **Telegram:** si abilita dalla UI (scheda Rete) con la procedura guidata: crea il bot con BotFather, incolla il token, rileva la chat. Solo la chat indicata può comandare. Il bot usa un task dedicato e non blocca ESPHome; i comandi sono mappati nel blocco `on_command` di `espgate.yaml`.
 
@@ -265,7 +308,7 @@ Se il comando fa partire il cancello, a fine movimento arriva un secondo messagg
 | Notifica | Quando | Default |
 |---|---|---|
 | Timeout di corsa | Il cancello si ferma senza raggiungere il finecorsa | attiva |
-| Fotocellula intervenuta | Il cancello si ferma o inverte per una fotocellula | spenta |
+| Fotocellula intervenuta | Il cancello si ferma, inverte o va in pausa per una fotocellula | spenta |
 | Cancello non chiuso | Lo stato non è `closed` (aperto, fermo a metà corsa, pedonale, ignoto) da più di `not_closed_alert_min` minuti (1–1440, default 10). Una sola notifica per ciclo: si riarma quando il cancello torna chiuso | attiva |
 | Cambio di stato | Il cancello diventa aperto, chiuso o aperto pedonale | spenta |
 
@@ -302,7 +345,7 @@ esphome logs espgate.yaml
 make -C test test
 ```
 
-Il simulatore controlla ad ogni passo da 10 ms le invarianti dei relè e copre: ciclo apri/chiudi, interblocco DIR e inversione, fotocellule (reverse, block, indipendenza, reazione più forte), timeout di corsa, autochiusura e relativi ambiti, pedonale (a tempo, una volta sola, richiusura, stato `pedestrian`), le due azioni toggle, AUX nelle tre funzioni, validazione e conversione delle impostazioni.
+Il simulatore controlla ad ogni passo da 10 ms le invarianti dei relè (per entrambi i neutri) e copre: ciclo apri/chiudi, interblocco DIR e inversione, fotocellule (reverse, block, wait in apertura e chiusura, annullamento della pausa, indipendenza, reazione più forte), timeout di corsa, autochiusura e relativi ambiti, pedonale (a tempo, una volta sola, richiusura, stato `pedestrian`), le due azioni toggle, AUX nelle tre funzioni, validazione e conversione delle impostazioni, migrazione v1. Per le 2 ante: ritardi e tempi per anta, ripartenza con la stima della posizione, pedonale sull'anta 1, apertura completa durante il pedonale, inversione da fotocellula, finecorsa comuni e per anta, anta mossa a mano, AUX come neutro 2.
 
 ### Test a banco (prima del motore)
 
@@ -320,10 +363,10 @@ Il simulatore controlla ad ogni passo da 10 ms le invarianti dei relè e copre: 
 
 ## 11. Stato e limiti noti
 
-Implementato: macchina a stati con pre-lampeggio, interblocchi, finecorsa, timeout, fotocellule, azioni di pulsanti/RF, pedonale, autochiusura con ambito, AUX (manuale, cortesia, serratura), cablaggio configurabile, UI e API con persistenza in NVS, Telegram, switch AUX in Home Assistant.
+Implementato: macchina a stati con pre-lampeggio, interblocchi, finecorsa, timeout, fotocellule, azioni di pulsanti/RF, pedonale, autochiusura con ambito, AUX (manuale, cortesia, serratura), modalità 2 ante (ritardi, tempi per anta, stima della posizione, tre modalità di finecorsa), cablaggio configurabile, UI e API con persistenza in NVS, Telegram, switch AUX in Home Assistant.
 
 **Non implementato:**
-- **Due ante:** la UI e l'NVS salvano `leaves`, `delay_open` e `delay_close`, ma il firmware pilota solo l'anta 1 e tiene AUX spento (il neutro dell'anta 2). Da definire: finecorsa per anta, tempi per anta, regole di stop.
+- **Due ante:** mai provate a banco né con motori reali. La stima della posizione dipende da carico e temperatura, come il pedonale.
 - Stato `FAULT` e watchdog del loop (previsti nel piano iniziale).
 - Notifica Telegram all'avvio se le impostazioni sono state ripristinate ai default.
 - Prove con motore reale e cicli di durata.

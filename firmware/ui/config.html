@@ -125,11 +125,13 @@ button.primary{position:sticky;bottom:10px;z-index:5;box-shadow:0 4px 14px #0009
     <label>Ritardo anta 1 in chiusura<small>L'anta 2 parte per prima</small></label>
     <span class="num"><input type="number" min="0" max="30" step="0.5" name="delay_close"><span>s</span></span>
   </div>
+  <div class="row two"><label>Finecorsa<small id="lmHint"></small></label>
+    <select name="limit_mode" id="limit_mode"><option value="none">Nessuno: solo a tempo</option><option value="shared">Comuni alle due ante</option><option value="per_leaf">Uno per anta</option></select></div>
 </section>
 
 <section class="card">
   <h2>Cablaggio motore</h2>
-  <div class="row"><label>Ingressi finecorsa</label>
+  <div class="row" id="lmapRow"><label>Ingressi finecorsa</label>
     <select name="limit_map"><option value="l1_open">Ingresso 1 = Apertura, Ingresso 2 = Chiusura</option><option value="l1_close">Ingresso 1 = Chiusura, Ingresso 2 = Apertura</option></select></div>
   <div class="row"><label>Uscite DIR</label>
     <select name="dir_map"><option value="dir1_opens">DIR1 apre, DIR2 chiude</option><option value="dir2_opens">DIR1 chiude, DIR2 apre</option></select></div>
@@ -138,9 +140,11 @@ button.primary{position:sticky;bottom:10px;z-index:5;box-shadow:0 4px 14px #0009
 
 <section class="card">
   <h2>Tempi</h2>
-  <div class="row"><label>Corsa apertura</label><span class="num"><input type="number" min="1" max="120" step="0.5" name="open_s"><span>s</span></span></div>
-  <div class="row"><label>Corsa chiusura</label><span class="num"><input type="number" min="1" max="120" step="0.5" name="close_s"><span>s</span></span></div>
-  <div class="row"><label>Margine timeout<small>Oltre la corsa senza Finecorsa Apertura/Chiusura: stop</small></label><span class="num"><input type="number" min="0" max="20" step="0.5" name="margin_s"><span>s</span></span></div>
+  <div class="row"><label id="lOpen">Corsa apertura</label><span class="num"><input type="number" min="1" max="120" step="0.5" name="open_s"><span>s</span></span></div>
+  <div class="row"><label id="lClose">Corsa chiusura</label><span class="num"><input type="number" min="1" max="120" step="0.5" name="close_s"><span>s</span></span></div>
+  <div class="row two"><label>Corsa apertura anta 2</label><span class="num"><input type="number" min="1" max="120" step="0.5" name="open2_s"><span>s</span></span></div>
+  <div class="row two"><label>Corsa chiusura anta 2</label><span class="num"><input type="number" min="1" max="120" step="0.5" name="close2_s"><span>s</span></span></div>
+  <div class="row"><label id="lMargin">Margine timeout<small>Oltre la corsa senza Finecorsa Apertura/Chiusura: stop</small></label><span class="num"><input type="number" min="0" max="20" step="0.5" name="margin_s"><span>s</span></span></div>
   <div class="row"><label>Pre-lampeggio</label><span class="num"><input type="number" min="0" max="20" step="0.5" name="preflash_s"><span>s</span></span></div>
   <div class="row"><label>Periodo lampeggio<small>0 = luce fissa (lampeggiante interno)</small></label><span class="num"><input type="number" min="0" max="3000" step="50" name="blink_ms"><span>ms</span></span></div>
 </section>
@@ -174,8 +178,8 @@ button.primary{position:sticky;bottom:10px;z-index:5;box-shadow:0 4px 14px #0009
 <section class="card">
   <h2>Fotocellule</h2>
   <h3 class="sub">Fotocellula 1</h3>
-  <div class="row"><label>In chiusura<small>Inverti = riapre</small></label><span class="seg" id="photo1_closing"></span></div>
-  <div class="row"><label>In apertura</label><span class="seg" id="photo1_opening"></span></div>
+  <div class="row"><label>In chiusura<small>Inverti = riapre subito; A fascio libero = si ferma e riapre quando il fascio si libera</small></label><span class="seg" id="photo1_closing"></span></div>
+  <div class="row"><label>In apertura<small>Pausa = si ferma e riprende ad aprire quando il fascio si libera</small></label><span class="seg" id="photo1_opening"></span></div>
   <h3 class="sub">Fotocellula 2</h3>
   <div class="row"><label>In chiusura</label><span class="seg" id="photo2_closing"></span></div>
   <div class="row"><label>In apertura</label><span class="seg" id="photo2_opening"></span></div>
@@ -243,8 +247,10 @@ button.primary{position:sticky;bottom:10px;z-index:5;box-shadow:0 4px 14px #0009
 
 <script>
 const $=s=>document.querySelector(s);
-const PHOTO=[["ignore","Disabilitata"],["block","Blocca"],["reverse","Inverti"]];
-const DEF={leaves:1,limit_map:"l1_open",dir_map:"dir2_opens",delay_open:3,delay_close:2,photo1_closing:"reverse",photo1_opening:"block",photo2_closing:"reverse",photo2_opening:"block",
+// "wait" stops and opens once the beam is clear: "reverse when clear" while closing, "pause and resume" while opening.
+const PHOTO_CLOSING=[["ignore","Disabilitata"],["block","Blocca"],["reverse","Inverti"],["wait","Inverti a fascio libero"]];
+const PHOTO_OPENING=[["ignore","Disabilitata"],["block","Blocca"],["wait","Pausa e ripresa"]];
+const DEF={leaves:1,limit_mode:"none",open2_s:25,close2_s:25,limit_map:"l1_open",dir_map:"dir2_opens",delay_open:3,delay_close:2,photo1_closing:"reverse",photo1_opening:"block",photo2_closing:"reverse",photo2_opening:"block",
   b1_action:"toggle",b2_action:"close",rf1_action:"toggle",rf2_action:"open",rf3_action:"close",rf4_action:"disabled",rf_lockout_s:1,telegram_on:false,telegram_token_set:false,telegram_chat_id:"",pedestrian_s:6,pedestrian_close_s:30,
   open_s:25,close_s:25,margin_s:3,preflash_s:3,blink_ms:500,auto_close_s:0,auto_close_scope:"open_only",aux_mode:"manual",aux_hold_s:120,aux_pulse_s:1,notify_timeout:true,notify_photo:false,notify_not_closed:true,notify_state:false,not_closed_alert_min:10};
 const PHOTO_KEYS=["photo1_closing","photo1_opening","photo2_closing","photo2_opening"];
@@ -305,11 +311,31 @@ function seg(id,opts,val,onchange){
   $("#"+id).onchange=()=>onchange&&onchange();
 }
 function toast(t){const m=$("#msg");m.textContent=t;m.classList.add("show");setTimeout(()=>m.classList.remove("show"),2200)}
+// Effective limit use: 1 leaf always has an open and a close limit.
+const limitMode=()=>getSeg("leaves")=="2"?$("#limit_mode").value:"shared";
+const LMHINT={none:"Ogni anta corre per il suo tempo; a fine tempo il cancello risulta aperto o chiuso. Da fermo a metà riparte per il tempo che manca (stimato) più il margine.",
+  shared:"Finecorsa Apertura e Chiusura comuni: contatti NC in parallelo, l'ingresso si attiva quando tutte le ante sono arrivate. Ogni anta si ferma comunque a tempo + margine.",
+  per_leaf:"Un contatto di fine corsa per anta (lo stesso per apertura e chiusura): Ingresso 1 e 2 come indicato in Cablaggio motore."};
+function limitUI(){
+  const two=getSeg("leaves")=="2",m=limitMode();
+  $("#lmHint").textContent=LMHINT[$("#limit_mode").value]||"";
+  $("#lmapRow").classList.toggle("hide",m=="none");
+  const o=document.querySelectorAll("[name=limit_map] option");
+  o[0].textContent=m=="per_leaf"?"Ingresso 1 = Anta 1, Ingresso 2 = Anta 2":"Ingresso 1 = Apertura, Ingresso 2 = Chiusura";
+  o[1].textContent=m=="per_leaf"?"Ingresso 1 = Anta 2, Ingresso 2 = Anta 1":"Ingresso 1 = Chiusura, Ingresso 2 = Apertura";
+  $("#lOpen").textContent=two?"Corsa apertura anta 1":"Corsa apertura";
+  $("#lClose").textContent=two?"Corsa chiusura anta 1":"Corsa chiusura";
+  $("#lMargin").innerHTML=m=="none"?"Margine<small>Aggiunto alla corsa stimata quando un'anta riparte da metà</small>":
+    m=="per_leaf"?"Margine timeout<small>Oltre la corsa senza fine corsa dell'anta: stop e segnalazione</small>":
+    "Margine timeout<small>Oltre la corsa senza Finecorsa Apertura/Chiusura: stop</small>";
+  if(window.lastStatus)showStatus(window.lastStatus);
+}
+$("#limit_mode").onchange=limitUI;
 function leavesUI(){
   const two=getSeg("leaves")=="2";
   document.querySelectorAll(".row.two,.note.two").forEach(e=>e.classList.toggle("hide",!two));
   $("#auxCard").classList.toggle("hide",two);
-  if(window.lastStatus)showStatus(window.lastStatus);
+  limitUI();
   actsUI();
 }
 function actsUI(){
@@ -335,11 +361,13 @@ $("#ac_on").onchange=acUI;
 function fill(c){
   seg("leaves",[["1","1 anta"],["2","2 ante"]],String(c.leaves),leavesUI);
   document.querySelector("[name=limit_map]").value=c.limit_map;
+  $("#limit_mode").value=c.limit_mode;
   document.querySelector("[name=dir_map]").value=c.dir_map;
   $("#acts").innerHTML=INPUTS.map(([k,t])=>`<div class="row"><label>${t}</label><select name="${k}_action">${ACTS.map(([v,n])=>`<option value="${v}">${n}</option>`).join("")}</select></div>`).join("");
   for(const [k] of INPUTS){const e=document.querySelector(`[name=${k}_action]`);e.value=c[k+"_action"]}
-  for(const k of PHOTO_KEYS)seg(k,PHOTO,c[k]);
-  for(const k of ["pedestrian_s","pedestrian_close_s","rf_lockout_s","aux_hold_s","aux_pulse_s","delay_open","delay_close","open_s","close_s","margin_s","preflash_s","blink_ms"])
+  // "reverse" while opening acts as "block" in the firmware: show it as such.
+  for(const k of PHOTO_KEYS){const op=k.endsWith("opening");seg(k,op?PHOTO_OPENING:PHOTO_CLOSING,op&&c[k]=="reverse"?"block":c[k])}
+  for(const k of ["pedestrian_s","pedestrian_close_s","rf_lockout_s","aux_hold_s","aux_pulse_s","delay_open","delay_close","open_s","close_s","open2_s","close2_s","margin_s","preflash_s","blink_ms"])
     document.querySelector(`[name=${k}]`).value=c[k];
   $("#ac_on").checked=c.auto_close_s>0;
   document.querySelector("[name=auto_close_s]").value=c.auto_close_s||60;
@@ -360,7 +388,8 @@ function collect(){
   const f=k=>parseFloat(document.querySelector(`[name=${k}]`).value)||0;
   const photo=Object.fromEntries(PHOTO_KEYS.map(k=>[k,getSeg(k)]));
   return {leaves:+getSeg("leaves"),limit_map:document.querySelector("[name=limit_map]").value,dir_map:document.querySelector("[name=dir_map]").value,...photo,
-    delay_open:f("delay_open"),delay_close:f("delay_close"),open_s:f("open_s"),close_s:f("close_s"),
+    limit_mode:$("#limit_mode").value,delay_open:f("delay_open"),delay_close:f("delay_close"),
+    open_s:f("open_s"),close_s:f("close_s"),open2_s:f("open2_s"),close2_s:f("close2_s"),
     margin_s:f("margin_s"),preflash_s:f("preflash_s"),blink_ms:f("blink_ms"),
     auto_close_s:$("#ac_on").checked?f("auto_close_s"):0,
     auto_close_scope:document.querySelector("[name=auto_close_scope]").value,
@@ -405,8 +434,10 @@ function showStatus(s){
     const dir=cls=="out"&&k=="pwr"&&o.pwr?`<br><b>${o.dir?"APERTURA":"CHIUSURA"}</b>`:"";
     return `<div class="led ${cls} ${o[k]?"on":""}"><i></i><span>${t}${dir}</span></div>`;
   };
-  $("#dIn").innerHTML=IN.map(x=>led("",x)).join("");
   const two=(getSeg("leaves")||String(cfg.leaves))=="2";
+  const perLeaf=two&&($("#limit_mode").value||cfg.limit_mode)=="per_leaf";
+  const inNames=perLeaf?{lo:"Fine corsa anta 1",lc:"Fine corsa anta 2"}:{};
+  $("#dIn").innerHTML=IN.map(([k,t])=>led("",[k,inNames[k]||t])).join("");
   const names=two?{n:"Neutro motore 1",aux:"Neutro motore 2"}:{};
   $("#dOut").innerHTML=OUT.map(([k,t])=>led("out",[k,names[k]||t])).join("");
   showWifi(s.wifi);
