@@ -13,6 +13,9 @@ CONF_PWR_OUTPUT = "pwr_output"
 CONF_DIR_OUTPUT = "dir_output"
 CONF_NEUTRAL_OUTPUT = "neutral_output"
 CONF_LAMP_OUTPUT = "lamp_output"
+CONF_AUX_OUTPUT = "aux_output"
+CONF_BUTTON2 = "button2"
+CONF_RF = [f"rf{n}" for n in (1, 2, 3, 4)]
 CONF_PHOTO1 = "photo1"
 CONF_PHOTO2 = "photo2"
 CONF_LIMIT_OPEN = "limit_open"
@@ -39,19 +42,22 @@ CONFIG_SCHEMA = (
             cv.Required(CONF_DIR_OUTPUT): cv.use_id(output.BinaryOutput),
             cv.Required(CONF_NEUTRAL_OUTPUT): cv.use_id(output.BinaryOutput),
             cv.Optional(CONF_LAMP_OUTPUT): cv.use_id(output.BinaryOutput),
+            cv.Optional(CONF_AUX_OUTPUT): cv.use_id(output.BinaryOutput),
             cv.Required(CONF_LIMIT_OPEN): cv.use_id(binary_sensor.BinarySensor),
             cv.Required(CONF_LIMIT_CLOSE): cv.use_id(binary_sensor.BinarySensor),
             cv.Optional(CONF_PHOTO1): cv.use_id(binary_sensor.BinarySensor),
             cv.Optional(CONF_PHOTO2): cv.use_id(binary_sensor.BinarySensor),
             cv.Optional(CONF_BUTTON): cv.use_id(binary_sensor.BinarySensor),
+            cv.Optional(CONF_BUTTON2): cv.use_id(binary_sensor.BinarySensor),
+            **{cv.Optional(k): cv.use_id(binary_sensor.BinarySensor) for k in CONF_RF},
             cv.Required(CONF_OPEN_DURATION): ms,
             cv.Required(CONF_CLOSE_DURATION): ms,
             cv.Optional(CONF_TRAVEL_MARGIN, default="3s"): ms,
             cv.Optional(CONF_PREFLASH, default="3s"): ms,
             cv.Optional(CONF_AUTO_CLOSE, default="0s"): ms,
             cv.Optional(CONF_LAMP_BLINK, default="0s"): ms,  # 0 = steady
-            cv.Optional(CONF_OFF_BEFORE_DIR, default="500ms"): cv.All(
-                ms, cv.Range(min=cv.TimePeriod(milliseconds=500))
+            cv.Optional(CONF_OFF_BEFORE_DIR, default="2s"): cv.All(
+                ms, cv.Range(min=cv.TimePeriod(milliseconds=2000))
             ),
             cv.Optional(CONF_DIR_TO_L_DELAY, default="50ms"): ms,
             cv.Optional(CONF_L_TO_N_DELAY, default="50ms"): ms,
@@ -83,9 +89,14 @@ async def to_code(config):
         (CONF_LIMIT_OPEN, var.set_limit_open),
         (CONF_LIMIT_CLOSE, var.set_limit_close),
         (CONF_BUTTON, var.set_button),
+        (CONF_BUTTON2, var.set_button2),
+        (CONF_AUX_OUTPUT, var.set_aux_output),
     ):
         if key in config:
             cg.add(setter(await cg.get_variable(config[key])))
+    for i, key in enumerate(CONF_RF):
+        if key in config:
+            cg.add(var.set_input(i + 2, await cg.get_variable(config[key])))
 
     cg.add(var.set_open_duration(config[CONF_OPEN_DURATION]))
     cg.add(var.set_close_duration(config[CONF_CLOSE_DURATION]))

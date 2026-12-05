@@ -16,9 +16,11 @@ gate_telegram_ns = cg.esphome_ns.namespace("gate_telegram")
 GateTelegram = gate_telegram_ns.class_("GateTelegram", cg.Component)
 gate_ui_ns = cg.esphome_ns.namespace("gate_ui")
 GateUI = gate_ui_ns.class_("GateUI", cg.Component)
+GateController = cg.esphome_ns.namespace("gate_controller").class_("GateController", cg.Component)
 
 CONF_HTML = "html"
 CONF_TELEGRAM_ID = "telegram_id"
+CONF_CONTROLLER_ID = "controller_id"
 CONF_RAW_DATA_ID = "raw_data_id"
 
 CONFIG_SCHEMA = cv.Schema(
@@ -28,6 +30,8 @@ CONFIG_SCHEMA = cv.Schema(
         cv.GenerateID(CONF_RAW_DATA_ID): cv.declare_id(cg.uint8),
         cv.Optional(CONF_HTML, default="ui/config.html"): cv.string,
         cv.Optional(CONF_TELEGRAM_ID): cv.use_id(GateTelegram),
+        # Without it the API is mocked (bench preview on a bare board).
+        cv.Optional(CONF_CONTROLLER_ID): cv.use_id(GateController),
     }
 ).extend(cv.COMPONENT_SCHEMA)
 
@@ -38,6 +42,9 @@ async def to_code(config):
     await cg.register_component(var, config)
     if CONF_TELEGRAM_ID in config:
         cg.add(var.set_telegram(await cg.get_variable(config[CONF_TELEGRAM_ID])))
+    if CONF_CONTROLLER_ID in config:
+        cg.add_define("USE_GATE_CONTROLLER")
+        cg.add(var.set_controller(await cg.get_variable(config[CONF_CONTROLLER_ID])))
 
     with open(CORE.relative_config_path(config[CONF_HTML]), "rb") as f:
         data = gzip.compress(f.read(), 9, mtime=0)

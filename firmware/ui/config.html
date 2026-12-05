@@ -18,7 +18,7 @@ header small{color:var(--mut)}
 .dot{width:12px;height:12px;border-radius:50%;background:var(--mut)}
 .s-open .dot,.s-closed .dot{background:var(--ok)}
 .s-opening .dot,.s-closing .dot{background:var(--acc);animation:p 1s infinite}
-.s-stopped .dot,.s-unknown .dot{background:var(--warn)}
+.s-stopped .dot,.s-unknown .dot,.s-pedestrian .dot{background:var(--warn)}
 @keyframes p{50%{opacity:.3}}
 details.card summary{cursor:pointer;font-size:12px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mut);font-weight:600;list-style:none}
 details.card summary::after{content:"▾";float:right}
@@ -27,6 +27,7 @@ details.card[open] summary::after{content:"▴"}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
 .led{display:flex;align-items:center;gap:8px;background:#0f1419;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--mut)}
 .led i{width:10px;height:10px;border-radius:50%;background:#2a3544;flex:none}
+.led span{min-width:0;overflow-wrap:anywhere}
 .led.on{color:var(--txt);border-color:#3b9eff66}
 .led.on i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
 .led.out.on i{background:var(--warn);box-shadow:0 0 8px var(--warn)}
@@ -67,7 +68,14 @@ ol.wiz b,ol.wiz code{color:var(--txt)}
 .txt{width:100%;background:#0f1419;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;margin-top:6px}
 .chats button{margin:4px 6px 0 0;padding:6px 12px}
 .note{background:#f5a62322;border:1px solid var(--warn);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:13px;margin-top:10px}
-.row select{background:#0f1419;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+.row select{background:#0f1419;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;max-width:100%;min-width:0}
+.tabs{display:flex;gap:6px;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0 10px}
+.tabs button{flex:1;padding:10px 6px;font-size:13px}
+.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tab{display:none}.tab.on{display:block}
+.card h3.sub{font-size:13px;color:var(--txt);margin:14px 0 8px}
+.card h3.sub:first-of-type{margin-top:0}
+button.primary{position:sticky;bottom:10px;z-index:5;box-shadow:0 4px 14px #0009}
 #msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000c;border:1px solid var(--line);padding:10px 16px;border-radius:99px;opacity:0;transition:.3s;pointer-events:none}
 #msg.show{opacity:1}
 .demo{background:#f5a62322;border:1px solid var(--warn);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:14px}
@@ -98,7 +106,10 @@ ol.wiz b,ol.wiz code{color:var(--txt)}
   <h3>Uscite</h3><div class="grid" id="dOut"></div>
 </details>
 
-<form id="f" onsubmit="return save(event)">
+<form id="f" onsubmit="return save(event)" novalidate>
+<nav class="tabs" id="tabs"><button type="button" data-t="gate" class="on">Tipologia e Cablaggio</button><button type="button" data-t="inputs">Ingressi</button><button type="button" data-t="net">Rete</button></nav>
+
+<div class="tab on" id="tab-gate">
 <section class="card">
   <h2>Tipo di cancello</h2>
   <div class="row">
@@ -116,27 +127,79 @@ ol.wiz b,ol.wiz code{color:var(--txt)}
   </div>
 </section>
 
-<section class="card one" id="auxCard">
-  <h2>Uscita AUX</h2>
-  <div class="row"><label>Funzione<small>Contatto libero, comune AUX COM a scelta</small></label>
-    <select name="aux_mode" id="aux_mode"><option value="ha">Entità libera (Home Assistant)</option><option value="courtesy">Luce di cortesia</option><option value="lock">Elettroserratura</option></select></div>
-  <div class="row auxc"><label>Spegni dopo<small>Dall'ultimo comando</small></label><span class="num"><input type="number" min="1" max="3600" step="1" name="aux_hold_s"><span>s</span></span></div>
-  <div class="row auxl"><label>Impulso di sblocco<small>Prima della partenza, solo in apertura</small></label><span class="num"><input type="number" min="0.2" max="5" step="0.1" name="aux_pulse_s"><span>s</span></span></div>
+<section class="card">
+  <h2>Cablaggio motore</h2>
+  <div class="row"><label>Ingressi finecorsa</label>
+    <select name="limit_map"><option value="l1_open">Ingresso 1 = Apertura, Ingresso 2 = Chiusura</option><option value="l1_close">Ingresso 1 = Chiusura, Ingresso 2 = Apertura</option></select></div>
+  <div class="row"><label>Uscite DIR</label>
+    <select name="dir_map"><option value="dir1_opens">DIR1 apre, DIR2 chiude</option><option value="dir2_opens">DIR1 chiude, DIR2 apre</option></select></div>
+  <div class="note">Si cambia solo a cancello fermo. Dopo ogni modifica prova un movimento con i LED, senza motore collegato, e controlla che il verso sia quello giusto.</div>
+</section>
+
+<section class="card">
+  <h2>Tempi</h2>
+  <div class="row"><label>Corsa apertura</label><span class="num"><input type="number" min="1" max="120" step="0.5" name="open_s"><span>s</span></span></div>
+  <div class="row"><label>Corsa chiusura</label><span class="num"><input type="number" min="1" max="120" step="0.5" name="close_s"><span>s</span></span></div>
+  <div class="row"><label>Margine timeout<small>Oltre la corsa senza Finecorsa Apertura/Chiusura: stop</small></label><span class="num"><input type="number" min="0" max="20" step="0.5" name="margin_s"><span>s</span></span></div>
+  <div class="row"><label>Pre-lampeggio</label><span class="num"><input type="number" min="0" max="20" step="0.5" name="preflash_s"><span>s</span></span></div>
+  <div class="row"><label>Periodo lampeggio<small>0 = luce fissa (lampeggiante interno)</small></label><span class="num"><input type="number" min="0" max="3000" step="50" name="blink_ms"><span>ms</span></span></div>
+</section>
+
+<section class="card">
+  <h2>Autochiusura</h2>
+  <div class="row">
+    <label>Abilita<small>Richiude da sola dopo l'apertura</small></label>
+    <span class="sw"><input type="checkbox" id="ac_on"><i onclick="ac_on.click()"></i></span>
+  </div>
+  <div class="row" id="acRow">
+    <label>Dopo</label>
+    <span class="num"><input type="number" min="5" max="600" step="1" name="auto_close_s"><span>s</span></span>
+  </div>
+  <div class="row" id="acScope">
+    <label>Attivazione chiusura automatica<small>"Solo da completamente aperto": parte solo con il cancello aperto del tutto. "Sempre": parte anche se il cancello è fermo a metà corsa. Non parte dopo un timeout di corsa; dopo l'apertura pedonale vale solo "Richiudi dopo".</small></label>
+    <select name="auto_close_scope"><option value="open_only">Solo da completamente aperto</option><option value="always">Sempre</option></select>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Apertura pedonale</h2>
+  <div class="row"><label><small>Funziona solo a cancello chiuso e una volta sola: per ripeterla serve un nuovo Finecorsa Chiusura. Collega un pulsante/telecomando all'apertura pedonale (azione "Pedonale" in Pulsanti e telecomandi). Al termine il cancello risulta "Aperto pedonale": l'autochiusura normale non vale, si richiude solo con "Richiudi dopo".</small></label></div>
+  <div class="row"><label>Apertura<small>Solo anta 1, a tempo dalla partenza del motore</small></label><span class="num"><input type="number" min="1" max="60" step="0.5" name="pedestrian_s"><span>s</span></span></div>
+  <div class="row"><label>Richiudi dopo<small>0 = non richiude da sola</small></label><span class="num"><input type="number" min="0" max="600" step="1" name="pedestrian_close_s"><span>s</span></span></div>
+</section>
+
+</div>
+
+<div class="tab" id="tab-inputs">
+<section class="card">
+  <h2>Fotocellule</h2>
+  <h3 class="sub">Fotocellula 1</h3>
+  <div class="row"><label>In chiusura<small>Inverti = riapre</small></label><span class="seg" id="photo1_closing"></span></div>
+  <div class="row"><label>In apertura</label><span class="seg" id="photo1_opening"></span></div>
+  <h3 class="sub">Fotocellula 2</h3>
+  <div class="row"><label>In chiusura</label><span class="seg" id="photo2_closing"></span></div>
+  <div class="row"><label>In apertura</label><span class="seg" id="photo2_opening"></span></div>
 </section>
 
 <section class="card">
   <h2>Pulsanti e telecomandi</h2>
   <div id="acts"></div>
+  <div class="row"><label><small>L'azione "AUX" dipende dalla funzione dell'uscita AUX: Manuale = commuta il relè; Luce di cortesia = riaccende la luce e riavvia il timer; Elettroserratura = impulso di sblocco.</small></label></div>
   <div class="row"><label>Blocco anti-ripetizione RF<small>Ignora gli impulsi ravvicinati dello stesso canale</small></label><span class="num"><input type="number" min="0" max="5" step="0.1" name="rf_lockout_s"><span>s</span></span></div>
 </section>
 
-<section class="card">
-  <h2>Apertura pedonale</h2>
-  <div class="row"><label><small>Per usarla, collega un pulsante/telecomando all'apertura pedonale (azione "Pedonale" in Pulsanti e telecomandi)</small></label></div>
-  <div class="row"><label>Apertura<small>Solo anta 1, a tempo dalla partenza del motore</small></label><span class="num"><input type="number" min="1" max="60" step="0.5" name="pedestrian_s"><span>s</span></span></div>
-  <div class="row"><label>Richiudi dopo<small>0 = non richiude da sola</small></label><span class="num"><input type="number" min="0" max="600" step="1" name="pedestrian_close_s"><span>s</span></span></div>
+<section class="card one" id="auxCard">
+  <h2>Uscita AUX</h2>
+  <div class="row"><label>Funzione<small>Contatto libero, comune AUX COM a scelta</small></label>
+    <select name="aux_mode" id="aux_mode"><option value="manual">Manuale</option><option value="courtesy">Luce di cortesia</option><option value="lock">Elettroserratura</option></select></div>
+  <div class="row"><label><small id="auxHint"></small></label></div>
+  <div class="row auxc"><label>Spegni dopo<small>Dall'ultimo comando</small></label><span class="num"><input type="number" min="1" max="3600" step="1" name="aux_hold_s"><span>s</span></span></div>
+  <div class="row auxl"><label>Impulso di sblocco<small>Prima della partenza, solo in apertura</small></label><span class="num"><input type="number" min="0.2" max="5" step="0.1" name="aux_pulse_s"><span>s</span></span></div>
 </section>
 
+</div>
+
+<div class="tab" id="tab-net">
 <section class="card" id="wifiCard">
   <h2>Wi-Fi di casa</h2>
   <div id="wifiInfo" class="row"><label><b id="wifiName">—</b><small id="wifiSt">—</small></label><button type="button" onclick="wifiEdit(true)">Cambia credenziali</button></div>
@@ -161,42 +224,17 @@ ol.wiz b,ol.wiz code{color:var(--txt)}
       <div class="chats" id="tgChats"></div></li>
     <li><b>Chat ID</b> (nei gruppi è negativo)<input class="txt" type="text" inputmode="numeric" name="tg_chat_id" placeholder="es. 123456789 o -1001234567890"></li>
   </ol>
+  <h3 class="sub">Notifiche</h3>
+  <div class="row"><label>Timeout di corsa<small>Il cancello si ferma senza raggiungere il finecorsa</small></label><span class="sw"><input type="checkbox" id="n_timeout"><i onclick="n_timeout.click()"></i></span></div>
+  <div class="row"><label>Fotocellula intervenuta<small>Il cancello si ferma o inverte</small></label><span class="sw"><input type="checkbox" id="n_photo"><i onclick="n_photo.click()"></i></span></div>
+  <div class="row"><label>Cancello non chiuso<small>Avvisa se resta non chiuso (aperto, fermo a metà corsa o pedonale) per più del tempo indicato</small></label><span class="sw"><input type="checkbox" id="n_notclosed"><i onclick="n_notclosed.click()"></i></span></div>
+  <div class="row" id="ncTime"><label>Non chiuso da più di</label><span class="num"><input type="number" min="1" max="1440" step="1" name="not_closed_alert_min"><span>min</span></span></div>
+  <div class="row"><label>Cambio di stato<small>Cancello aperto, chiuso o aperto pedonale</small></label><span class="sw"><input type="checkbox" id="n_state"><i onclick="n_state.click()"></i></span></div>
   <div class="note">Solo la chat indicata può comandare il cancello. Il token resta sul dispositivo e non viene mai rimandato alla pagina.</div>
   </div>
 </section>
 
-<section class="card">
-  <h2>Fotocellula 1</h2>
-  <div class="row"><label>In chiusura<small>Inverti = riapre</small></label><span class="seg" id="photo1_closing"></span></div>
-  <div class="row"><label>In apertura</label><span class="seg" id="photo1_opening"></span></div>
-</section>
-
-<section class="card">
-  <h2>Fotocellula 2</h2>
-  <div class="row"><label>In chiusura</label><span class="seg" id="photo2_closing"></span></div>
-  <div class="row"><label>In apertura</label><span class="seg" id="photo2_opening"></span></div>
-</section>
-
-<section class="card">
-  <h2>Tempi</h2>
-  <div class="row"><label>Corsa apertura</label><span class="num"><input type="number" min="1" max="120" step="0.5" name="open_s"><span>s</span></span></div>
-  <div class="row"><label>Corsa chiusura</label><span class="num"><input type="number" min="1" max="120" step="0.5" name="close_s"><span>s</span></span></div>
-  <div class="row"><label>Margine timeout<small>Oltre la corsa senza finecorsa: stop</small></label><span class="num"><input type="number" min="0" max="20" step="0.5" name="margin_s"><span>s</span></span></div>
-  <div class="row"><label>Pre-lampeggio</label><span class="num"><input type="number" min="0" max="20" step="0.5" name="preflash_s"><span>s</span></span></div>
-  <div class="row"><label>Periodo lampeggio<small>0 = luce fissa (lampeggiante interno)</small></label><span class="num"><input type="number" min="0" max="3000" step="50" name="blink_ms"><span>ms</span></span></div>
-</section>
-
-<section class="card">
-  <h2>Autochiusura</h2>
-  <div class="row">
-    <label>Abilita<small>Richiude da sola dopo l'apertura</small></label>
-    <span class="sw"><input type="checkbox" id="ac_on"><i onclick="ac_on.click()"></i></span>
-  </div>
-  <div class="row" id="acRow">
-    <label>Dopo</label>
-    <span class="num"><input type="number" min="5" max="600" step="1" name="auto_close_s"><span>s</span></span>
-  </div>
-</section>
+</div>
 
 <button class="primary" type="submit">Salva configurazione</button>
 </form>
@@ -206,14 +244,20 @@ ol.wiz b,ol.wiz code{color:var(--txt)}
 <script>
 const $=s=>document.querySelector(s);
 const PHOTO=[["ignore","Disabilitata"],["block","Blocca"],["reverse","Inverti"]];
-const DEF={leaves:1,delay_open:3,delay_close:2,photo1_closing:"reverse",photo1_opening:"block",photo2_closing:"reverse",photo2_opening:"block",
+const DEF={leaves:1,limit_map:"l1_open",dir_map:"dir2_opens",delay_open:3,delay_close:2,photo1_closing:"reverse",photo1_opening:"block",photo2_closing:"reverse",photo2_opening:"block",
   b1_action:"toggle",b2_action:"close",rf1_action:"toggle",rf2_action:"open",rf3_action:"close",rf4_action:"disabled",rf_lockout_s:1,telegram_on:false,telegram_token_set:false,telegram_chat_id:"",pedestrian_s:6,pedestrian_close_s:30,
-  open_s:25,close_s:25,margin_s:3,preflash_s:3,blink_ms:500,auto_close_s:0,aux_mode:"ha",aux_hold_s:120,aux_pulse_s:1};
+  open_s:25,close_s:25,margin_s:3,preflash_s:3,blink_ms:500,auto_close_s:0,auto_close_scope:"open_only",aux_mode:"manual",aux_hold_s:120,aux_pulse_s:1,notify_timeout:true,notify_photo:false,notify_not_closed:true,notify_state:false,not_closed_alert_min:10};
 const PHOTO_KEYS=["photo1_closing","photo1_opening","photo2_closing","photo2_opening"];
-const IN=[["p1","Fotocellula 1"],["p2","Fotocellula 2"],["lo","Finecorsa apre"],["lc","Finecorsa chiude"],["b1","Pulsante B1"],["b2","Pulsante B2"],["rf1","RF 1"],["rf2","RF 2"],["rf3","RF 3"],["rf4","RF 4"]];
-const OUT=[["pwr","Fase motore"],["n","Neutro motore"],["dir","Direzione: apre"],["lamp","Lampeggiante"],["aux","AUX"]];
-const ACTS=[["disabled","Disabilitato"],["open","Solo apre"],["close","Solo chiude"],["toggle","Apri/Chiudi (passo-passo)"],["stop","Stop"],["pedestrian","Pedonale"],["aux","AUX"]];
+const IN=[["p1","Fotocellula 1"],["p2","Fotocellula 2"],["lo","Finecorsa Apertura"],["lc","Finecorsa Chiusura"],["b1","Pulsante B1"],["b2","Pulsante B2"],["rf1","RF 1"],["rf2","RF 2"],["rf3","RF 3"],["rf4","RF 4"]];
+const OUT=[["pwr","Fase motore"],["n","Neutro motore"],["lamp","Lampeggiante"],["aux","AUX"]];
+const ACTS=[["disabled","Disabilitato"],["open","Solo apre"],["close","Solo chiude"],["toggle","Apri-Ferma-Chiudi"],["toggle_reverse","Apri/Chiudi o Inverti"],["stop","Stop"],["pedestrian","Pedonale"],["aux","AUX"]];
 const INPUTS=[["b1","Pulsante B1"],["b2","Pulsante B2"],["rf1","RF canale 1"],["rf2","RF canale 2"],["rf3","RF canale 3"],["rf4","RF canale 4"]];
+function showTab(t){
+  document.querySelectorAll(".tab").forEach(e=>e.classList.toggle("on",e.id=="tab-"+t));
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t==t));
+}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.t));
+$("#wifiIco").onclick=e=>{e.preventDefault();showTab("net");$("#wifiCard").scrollIntoView()};
 function wifiEdit(on){
   $("#wifiForm").classList.toggle("hide",!on);$("#wifiInfo").classList.toggle("hide",on);
   const n=document.querySelector("[name=wifi_ssid]");
@@ -253,7 +297,7 @@ async function tgDetect(){
   }catch(x){box.textContent="Errore: "+x.message+" (il telefono ha internet?)"}
 }
 $("#tg_on").onchange=tgUI;$("#tg_token").oninput=tgUI;
-const STATE={unknown:"Sconosciuto",closed:"Chiuso",open:"Aperto",opening:"In apertura",closing:"In chiusura",stopped:"Fermo"};
+const STATE={unknown:"Sconosciuto",closed:"Chiuso",open:"Aperto",opening:"In apertura",closing:"In chiusura",stopped:"Fermo",pedestrian:"Aperto pedonale"};
 let demo=false,cfg={...DEF};
 
 function seg(id,opts,val,onchange){
@@ -276,18 +320,22 @@ function actsUI(){
     if(two&&sel.value=="aux")sel.value="disabled";
   });
 }
+const AUXHINT={manual:"Il relè si commuta con un ingresso con azione \"AUX\" o dall'entità \"AUX\" di Home Assistant. Non dipende dal cancello.",courtesy:"Si accende a ogni comando e si spegne dopo il tempo indicato dall'ultimo comando.",lock:"Impulso all'inizio di ogni apertura, prima della partenza del motore. Un ingresso con azione \"AUX\" lo dà anche a cancello fermo."};
 function auxUI(){
   const m=$("#aux_mode").value;
+  $("#auxHint").textContent=AUXHINT[m]||"";
   document.querySelectorAll(".auxc").forEach(e=>e.classList.toggle("hide",m!="courtesy"));
   document.querySelectorAll(".auxl").forEach(e=>e.classList.toggle("hide",m!="lock"));
 }
 $("#aux_mode").onchange=auxUI;
-function acUI(){$("#acRow").classList.toggle("hide",!$("#ac_on").checked)}
+function acUI(){for(const id of ["#acRow","#acScope"])$(id).classList.toggle("hide",!$("#ac_on").checked)}
 const getSeg=id=>(document.querySelector(`input[name=${id}]:checked`)||{}).value;
 $("#ac_on").onchange=acUI;
 
 function fill(c){
   seg("leaves",[["1","1 anta"],["2","2 ante"]],String(c.leaves),leavesUI);
+  document.querySelector("[name=limit_map]").value=c.limit_map;
+  document.querySelector("[name=dir_map]").value=c.dir_map;
   $("#acts").innerHTML=INPUTS.map(([k,t])=>`<div class="row"><label>${t}</label><select name="${k}_action">${ACTS.map(([v,n])=>`<option value="${v}">${n}</option>`).join("")}</select></div>`).join("");
   for(const [k] of INPUTS){const e=document.querySelector(`[name=${k}_action]`);e.value=c[k+"_action"]}
   for(const k of PHOTO_KEYS)seg(k,PHOTO,c[k]);
@@ -296,7 +344,13 @@ function fill(c){
   $("#ac_on").checked=c.auto_close_s>0;
   document.querySelector("[name=auto_close_s]").value=c.auto_close_s||60;
   $("#aux_mode").value=c.aux_mode;
+  document.querySelector("[name=auto_close_scope]").value=c.auto_close_scope;
   $("#tg_on").checked=!!c.telegram_on;
+  $("#n_timeout").checked=!!c.notify_timeout;
+  $("#n_photo").checked=!!c.notify_photo;
+  $("#n_notclosed").checked=!!c.notify_not_closed;
+  $("#n_state").checked=!!c.notify_state;
+  document.querySelector("[name=not_closed_alert_min]").value=c.not_closed_alert_min||10;
   document.querySelector("[name=tg_chat_id]").value=c.telegram_chat_id||"";
   $("#tgSet").classList.toggle("hide",!c.telegram_token_set);
   tgUI();
@@ -305,18 +359,22 @@ function fill(c){
 function collect(){
   const f=k=>parseFloat(document.querySelector(`[name=${k}]`).value)||0;
   const photo=Object.fromEntries(PHOTO_KEYS.map(k=>[k,getSeg(k)]));
-  return {leaves:+getSeg("leaves"),...photo,
+  return {leaves:+getSeg("leaves"),limit_map:document.querySelector("[name=limit_map]").value,dir_map:document.querySelector("[name=dir_map]").value,...photo,
     delay_open:f("delay_open"),delay_close:f("delay_close"),open_s:f("open_s"),close_s:f("close_s"),
     margin_s:f("margin_s"),preflash_s:f("preflash_s"),blink_ms:f("blink_ms"),
     auto_close_s:$("#ac_on").checked?f("auto_close_s"):0,
+    auto_close_scope:document.querySelector("[name=auto_close_scope]").value,
     aux_mode:$("#aux_mode").value,rf_lockout_s:f("rf_lockout_s"),
-    telegram_on:$("#tg_on").checked,telegram_chat_id:document.querySelector("[name=tg_chat_id]").value.trim(),
+    telegram_on:$("#tg_on").checked,
+    notify_timeout:$("#n_timeout").checked,notify_photo:$("#n_photo").checked,notify_not_closed:$("#n_notclosed").checked,notify_state:$("#n_state").checked,not_closed_alert_min:f("not_closed_alert_min"),telegram_chat_id:document.querySelector("[name=tg_chat_id]").value.trim(),
     pedestrian_s:f("pedestrian_s"),pedestrian_close_s:f("pedestrian_close_s"),
     ...Object.fromEntries(INPUTS.map(([k])=>[k+"_action",document.querySelector(`[name=${k}_action]`).value])),
     aux_hold_s:f("aux_hold_s"),aux_pulse_s:f("aux_pulse_s")};
 }
 async function save(e){
   e.preventDefault();
+  const bad=$("#f").querySelector(":invalid");
+  if(bad){showTab(bad.closest(".tab").id.slice(4));bad.reportValidity();return false}
   if(demo){toast("Demo: non salvato");return false}
   try{
     const r=await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(collect())});
@@ -341,7 +399,12 @@ function showStatus(s){
   window.lastStatus=s;
   $("#state").className="badge s-"+s.state;
   $("#stateTxt").textContent=STATE[s.state]||s.state;
-  const led=(cls,[k,t])=>`<div class="led ${cls} ${(cls=="out"?s.out:s.in||{})[k]?"on":""}"><i></i>${t}</div>`;
+  // The Fase motore tile also names the direction being driven.
+  const led=(cls,[k,t])=>{
+    const o=cls=="out"?s.out:s.in||{};
+    const dir=cls=="out"&&k=="pwr"&&o.pwr?`<br><b>${o.dir?"APERTURA":"CHIUSURA"}</b>`:"";
+    return `<div class="led ${cls} ${o[k]?"on":""}"><i></i><span>${t}${dir}</span></div>`;
+  };
   $("#dIn").innerHTML=IN.map(x=>led("",x)).join("");
   const two=(getSeg("leaves")||String(cfg.leaves))=="2";
   const names=two?{n:"Neutro motore 1",aux:"Neutro motore 2"}:{};

@@ -3,6 +3,11 @@ substitutions:
 
 esphome:
   name: ${name}
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          id(gate).set_notifier([](const std::string &m) { id(tg).send(m); });
 
 esp32:
   board: esp32-s3-devkitc-1
@@ -10,11 +15,6 @@ esp32:
   flash_size: 4MB   # ESP32-S3-WROOM-1-N4R8: 4 MB flash
   framework:
     type: esp-idf
-
-# 8 MB octal PSRAM ("R8"); uses GPIO35-37 internally (not used by ESPGate).
-psram:
-  mode: octal
-  speed: 80MHz
 
 logger:
   level: DEBUG
@@ -38,7 +38,7 @@ external_components:
   - source:
       type: local
       path: components
-    components: [gate_controller]
+    components: [gate_controller, gate_ui, gate_telegram]
 
 # Relays (active HIGH). Only the gate_controller drives them: not exposed to Home Assistant.
 output:
@@ -46,7 +46,7 @@ output:
     id: relay_pwr   # L enable
     pin: GPIO16
   - platform: gpio
-    id: relay_dir   # HIGH = opening direction. If the wiring is the opposite, add "inverted: true" on the pin.
+    id: relay_dir   # energised = opening by default; swap it from the UI (Cablaggio motore), not here.
     pin: GPIO7
   - platform: gpio
     id: relay_n1    # neutral (the only relay that switches under load)
@@ -54,6 +54,9 @@ output:
   - platform: gpio
     id: relay_lamp  # flasher SSR
     pin: GPIO6
+  - platform: gpio
+    id: relay_aux   # free contact: AUX function is set from the UI (1 leaf)
+    pin: GPIO5
   - platform: gpio
     id: status_led
     pin: GPIO4
@@ -72,19 +75,41 @@ binary_sensor:
     filters: [{delayed_on_off: 30ms}]
   - platform: gpio
     id: limit_open
-    name: "Limit open"
+    name: "Limit 1 (L1)"
     pin: {number: GPIO12, inverted: true}
     filters: [{delayed_on_off: 30ms}]
   - platform: gpio
     id: limit_close
-    name: "Limit close"
+    name: "Limit 2 (L2)"
     pin: {number: GPIO11, inverted: true}
     filters: [{delayed_on_off: 30ms}]
   - platform: gpio
     id: button1
     name: "Button 1"
-    pin: {number: GPIO38, inverted: true}
+    pin: {number: GPIO38, inverted: false}   # B1/B2 read active HIGH on the bench
     filters: [{delayed_on_off: 40ms}]
+  - platform: gpio
+    id: button2
+    name: "Button 2"
+    pin: {number: GPIO39, inverted: false}
+    filters: [{delayed_on_off: 40ms}]
+  # RF receiver channels (external pull-up; polarity to be verified on the bench). Repeats are filtered by rf_lockout.
+  - platform: gpio
+    id: rf1
+    name: "RF 1"
+    pin: {number: GPIO14, inverted: true}
+  - platform: gpio
+    id: rf2
+    name: "RF 2"
+    pin: {number: GPIO21, inverted: true}
+  - platform: gpio
+    id: rf3
+    name: "RF 3"
+    pin: {number: GPIO40, inverted: true}
+  - platform: gpio
+    id: rf4
+    name: "RF 4"
+    pin: {number: GPIO41, inverted: true}
 
 cover:
   - platform: gate_controller
@@ -93,12 +118,19 @@ cover:
     pwr_output: relay_pwr
     dir_output: relay_dir
     neutral_output: relay_n1
+    l_to_n_delay: 200ms
     lamp_output: relay_lamp
-    limit_open: limit_open
+    aux_output: relay_aux
+    limit_open: limit_open     # physical L1 / L2 inputs; which one opens is set from the UI
     limit_close: limit_close
     photo1: photo1
     photo2: photo2
     button: button1
+    button2: button2
+    rf1: rf1
+    rf2: rf2
+    rf3: rf3
+    rf4: rf4
     open_duration: 25s
     close_duration: 25s
     preflash: 3s
@@ -110,10 +142,28 @@ cover:
     photo2_closing: reverse
     photo2_opening: block
 
-web_server:
-  port: 80
-  version: 3
-  local: true
+# AUX relay for Home Assistant: only acts when the AUX function is "Manuale" in the UI.
+switch:
+  - platform: gate_controller
+    gate_id: gate
+    name: "AUX"
+
+# Settings, status and commands live in this page (/api/*). It answers every GET, so ESPHome's own web_server
+# cannot run alongside it. Token and chat id are entered in the UI and stored in NVS.
+gate_telegram:
+  id: tg
+  on_command:
+    - lambda: |-
+        if (cmd == "apri" || cmd == "open") id(tg).send(id(gate).command_reply(gate_fsm::Cmd::OPEN));
+        else if (cmd == "chiudi" || cmd == "close") id(tg).send(id(gate).command_reply(gate_fsm::Cmd::CLOSE));
+        else if (cmd == "stop") id(tg).send(id(gate).command_reply(gate_fsm::Cmd::STOP));
+        else if (cmd == "pedonale" || cmd == "pedestrian") id(tg).send(id(gate).command_reply(gate_fsm::Cmd::PEDESTRIAN));
+        else if (cmd == "stato" || cmd == "status") id(tg).send("Cancello: " + id(gate).state_text());
+        else id(tg).send("Comandi: /apri /chiudi /stop /pedonale /stato");
+
+gate_ui:
+  controller_id: gate
+  telegram_id: tg
 
 http_request:
   verify_ssl: false

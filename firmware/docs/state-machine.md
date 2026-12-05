@@ -59,7 +59,7 @@ Una corsa è una sequenza di fasi.
 |---|---|---|---|
 | `IDLE` | L, N aperti, lampada spenta | Arriva un comando di movimento valido | `PREFLASH` |
 | `PREFLASH` | Lampada ON, relè invariati | `preflash_ms` (3 s) | `DIR_WAIT` |
-| `DIR_WAIT` | L, N aperti | L e N aperti da almeno `off_before_dir_ms` (500 ms) | `DIR_SETTLE` se DIR deve cambiare, altrimenti `START_L` |
+| `DIR_WAIT` | L, N aperti | L e N aperti da almeno `off_before_dir_ms` (2 s) | `DIR_SETTLE` se DIR deve cambiare, altrimenti `START_L` |
 | `DIR_SETTLE` | DIR spostato, L, N aperti | `dir_to_l_ms` (50 ms) | `START_L` |
 | `START_L` | L chiuso (`pwr`), N ancora aperto | `l_to_n_ms` (50 ms) | `RUNNING` |
 | `RUNNING` | L e N chiusi: motore alimentato | Finecorsa, timeout, stop, fotocellula | `STOP_N` |
@@ -70,8 +70,8 @@ stateDiagram-v2
     [*] --> IDLE
     IDLE --> PREFLASH: comando valido
     PREFLASH --> DIR_WAIT: 3 s
-    DIR_WAIT --> DIR_SETTLE: L,N aperti da >= 500 ms, DIR da cambiare
-    DIR_WAIT --> START_L: L,N aperti da >= 500 ms, DIR già giusto
+    DIR_WAIT --> DIR_SETTLE: L,N aperti da >= 2 s, DIR da cambiare
+    DIR_WAIT --> START_L: L,N aperti da >= 2 s, DIR già giusto
     DIR_SETTLE --> START_L: 50 ms
     START_L --> RUNNING: 50 ms (N si chiude)
     RUNNING --> STOP_N: stop / finecorsa / timeout / foto
@@ -86,12 +86,12 @@ stateDiagram-v2
 ### Sequenza dei relè (il neutro è l'unico protetto)
 
 ```
-Avvio:   (pre-lampeggio) → [attesa 500 ms con L,N aperti → DIR se serve → 50 ms] → L ON → 50 ms → N ON
+Avvio:   (pre-lampeggio) → [attesa 2 s con L,N aperti → DIR se serve → 50 ms] → L ON → 50 ms → N ON
 Stop:    N OFF → 50 ms → L OFF
 ```
 
 - **N si chiude per ultimo e si apre per primo**: è lui a prendere l'arco in entrambe le direzioni.
-- **DIR si muove solo con L e N aperti da almeno 500 ms** (`last_off_`). All'accensione `last_off_` vale "adesso", quindi anche dopo un reset DIR aspetta 500 ms.
+- **DIR si muove solo con L e N aperti da almeno 2 s** (`last_off_`). All'accensione `last_off_` vale "adesso", quindi anche dopo un reset DIR aspetta 2 s.
 - **Stop durante `START_L`**: N è ancora aperto, si apre solo L (nulla da interrompere sotto carico).
 - **Stop durante `PREFLASH`, `DIR_WAIT`, `DIR_SETTLE`**: L e N sono già aperti, si va subito a `IDLE`. Se il DIR si era già mosso, resta dov'è.
 - `dir_open = true` significa apertura. Se il cablaggio è opposto si usa `inverted: true` nell'output ESPHome.
@@ -125,7 +125,7 @@ Se c'è `pending_`, avvia subito un nuovo pre-lampeggio nella direzione richiest
 
 Durante `STOP_N` un comando in direzione opposta aggiorna solo `pending_`, senza ripetere la fermata.
 
-L'inversione completa è: `N OFF → 50 ms → L OFF → pre-lampeggio 3 s → attesa 500 ms → DIR → 50 ms → L ON → 50 ms → N ON`.
+L'inversione completa è: `N OFF → 50 ms → L OFF → pre-lampeggio 3 s → attesa 2 s → DIR → 50 ms → L ON → 50 ms → N ON`.
 
 ## 6. Fotocellule
 
@@ -166,7 +166,7 @@ Il simulatore dei test ([test_gate_logic.cpp](../test/test_gate_logic.cpp)) cont
 1. N è chiuso solo se L è chiuso.
 2. Quando N si apre, L è ancora chiuso.
 3. Quando L si apre, N è già aperto (e lo era anche nel passo precedente).
-4. Quando DIR cambia, L e N sono aperti da almeno `off_before_dir_ms` (500 ms).
+4. Quando DIR cambia, L e N sono aperti da almeno `off_before_dir_ms` (2 s).
 
 Casi coperti: ciclo apri/chiudi, inversione con interblocco DIR, TOGGLE senza finecorsa, fotocellule (reverse in chiusura, block in apertura, indipendenza, reazione più forte, disabilitata), timeout, autochiusura, boot e stop durante il pre-lampeggio.
 

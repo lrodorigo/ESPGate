@@ -60,6 +60,7 @@ void GateTelegram::save_() {
 }
 
 void GateTelegram::send(const std::string &text) {
+  if (!this->enabled_) return;  // else stale messages pile up and go out when it is enabled
   char buf[MSG_LEN];
   snprintf(buf, sizeof(buf), "%s", text.c_str());
   xQueueSend(this->tx_, buf, 0);

@@ -3,11 +3,181 @@
 #include "esphome/core/log.h"
 #include "esphome/components/json/json_util.h"
 #include "esphome/components/wifi/wifi_component.h"
+#include <cmath>
 #include <string_view>
 
 namespace esphome::gate_ui {
 
 static const char *const TAG = "gate_ui";
+static constexpr size_t MAX_BODY = 2048;
+
+#ifdef USE_GATE_CONTROLLER
+namespace {
+using gate_fsm::Settings;
+
+const char *const PHOTO_KEYS[2][2] = {{"photo1_closing", "photo1_opening"}, {"photo2_closing", "photo2_opening"}};
+const char *const ACTION_KEYS[gate_fsm::kInputs] = {"b1_action",  "b2_action",  "rf1_action",
+                                                    "rf2_action", "rf3_action", "rf4_action"};
+
+// Reads the UI's JSON into Settings. A missing key keeps the current value; a wrong type rejects the request.
+struct Reader {
+  JsonObject o;
+  bool bad{false};
+
+  bool num(const char *k, double &d) {
+    JsonVariant v = this->o[k];
+    if (v.isNull()) return false;
+    if (!v.is<double>()) {
+      this->bad = true;
+      return false;
+    }
+    d = v.as<double>();
+    if (!(d >= 0 && d <= 1e7)) {
+      this->bad = true;
+      return false;
+    }
+    return true;
+  }
+  void seconds(const char *k, uint32_t &ms) {
+    double d;
+    if (this->num(k, d)) ms = static_cast<uint32_t>(std::lround(d * 1000.0));
+  }
+  void millis_(const char *k, uint32_t &ms) {
+    double d;
+    if (this->num(k, d)) ms = static_cast<uint32_t>(std::lround(d));
+  }
+  void minutes(const char *k, uint32_t &ms) {
+    double d;
+    if (this->num(k, d)) ms = static_cast<uint32_t>(std::lround(d * 60000.0));
+  }
+  void flag(const char *k, bool &out) {
+    JsonVariant v = this->o[k];
+    if (v.isNull()) return;
+    if (!v.is<bool>()) {
+      this->bad = true;
+      return;
+    }
+    out = v.as<bool>();
+  }
+  template<size_t N, typename E> void pick(const char *k, const gate_fsm::Name (&t)[N], E &out) {
+    JsonVariant v = this->o[k];
+    if (v.isNull()) return;
+    uint8_t val;
+    if (!v.is<const char *>() || !gate_fsm::value_of(t, v.as<const char *>(), val)) {
+      this->bad = true;
+      return;
+    }
+    out = static_cast<E>(val);
+  }
+};
+
+const char *parse_settings(JsonObject o, Settings &s) {
+  Reader r{o};
+  double d;
+  if (r.num("leaves", d)) s.leaves = d > 255 ? 0 : static_cast<uint8_t>(d);
+  for (int i = 0; i < 2; i++) {
+    r.pick(PHOTO_KEYS[i][0], gate_fsm::kPhotoNames, s.photo_closing[i]);
+    r.pick(PHOTO_KEYS[i][1], gate_fsm::kPhotoNames, s.photo_opening[i]);
+  }
+  for (int i = 0; i < gate_fsm::kInputs; i++) r.pick(ACTION_KEYS[i], gate_fsm::kActionNames, s.action[i]);
+  r.pick("aux_mode", gate_fsm::kAuxNames, s.aux_mode);
+  r.pick("limit_map", gate_fsm::kLimitNames, s.limits_swapped);
+  r.pick("dir_map", gate_fsm::kDirNames, s.dir1_opens);
+  r.pick("auto_close_scope", gate_fsm::kScopeNames, s.auto_close_scope);
+  r.seconds("delay_open", s.delay_open_ms);
+  r.seconds("delay_close", s.delay_close_ms);
+  r.seconds("open_s", s.open_ms);
+  r.seconds("close_s", s.close_ms);
+  r.seconds("margin_s", s.margin_ms);
+  r.seconds("preflash_s", s.preflash_ms);
+  r.millis_("blink_ms", s.blink_ms);
+  r.seconds("auto_close_s", s.auto_close_ms);
+  r.seconds("rf_lockout_s", s.rf_lockout_ms);
+  r.seconds("pedestrian_s", s.pedestrian_ms);
+  r.seconds("pedestrian_close_s", s.pedestrian_close_ms);
+  r.seconds("aux_hold_s", s.aux_hold_ms);
+  r.seconds("aux_pulse_s", s.aux_pulse_ms);
+  r.flag("notify_timeout", s.notify_timeout);
+  r.flag("notify_photo", s.notify_photo);
+  r.flag("notify_not_closed", s.notify_not_closed);
+  r.flag("notify_state", s.notify_state);
+  r.minutes("not_closed_alert_min", s.not_closed_alert_ms);
+  if (r.bad) return "valore non valido";
+  return s.validate();
+}
+
+void write_settings(JsonObject root, const Settings &s) {
+  root["leaves"] = s.leaves;
+  for (int i = 0; i < 2; i++) {
+    root[PHOTO_KEYS[i][0]] = gate_fsm::name_of(gate_fsm::kPhotoNames, static_cast<uint8_t>(s.photo_closing[i]));
+    root[PHOTO_KEYS[i][1]] = gate_fsm::name_of(gate_fsm::kPhotoNames, static_cast<uint8_t>(s.photo_opening[i]));
+  }
+  for (int i = 0; i < gate_fsm::kInputs; i++)
+    root[ACTION_KEYS[i]] = gate_fsm::name_of(gate_fsm::kActionNames, static_cast<uint8_t>(s.action[i]));
+  root["aux_mode"] = gate_fsm::name_of(gate_fsm::kAuxNames, static_cast<uint8_t>(s.aux_mode));
+  root["limit_map"] = gate_fsm::name_of(gate_fsm::kLimitNames, s.limits_swapped ? 1 : 0);
+  root["dir_map"] = gate_fsm::name_of(gate_fsm::kDirNames, s.dir1_opens ? 1 : 0);
+  root["auto_close_scope"] = gate_fsm::name_of(gate_fsm::kScopeNames, static_cast<uint8_t>(s.auto_close_scope));
+  root["delay_open"] = s.delay_open_ms / 1000.0;
+  root["delay_close"] = s.delay_close_ms / 1000.0;
+  root["open_s"] = s.open_ms / 1000.0;
+  root["close_s"] = s.close_ms / 1000.0;
+  root["margin_s"] = s.margin_ms / 1000.0;
+  root["preflash_s"] = s.preflash_ms / 1000.0;
+  root["blink_ms"] = s.blink_ms;
+  root["auto_close_s"] = s.auto_close_ms / 1000.0;
+  root["rf_lockout_s"] = s.rf_lockout_ms / 1000.0;
+  root["pedestrian_s"] = s.pedestrian_ms / 1000.0;
+  root["pedestrian_close_s"] = s.pedestrian_close_ms / 1000.0;
+  root["aux_hold_s"] = s.aux_hold_ms / 1000.0;
+  root["aux_pulse_s"] = s.aux_pulse_ms / 1000.0;
+  root["notify_timeout"] = s.notify_timeout;
+  root["notify_photo"] = s.notify_photo;
+  root["notify_not_closed"] = s.notify_not_closed;
+  root["notify_state"] = s.notify_state;
+  root["not_closed_alert_min"] = s.not_closed_alert_ms / 60000.0;
+}
+}  // namespace
+#endif
+
+void GateUI::handleBody(AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
+  if (index == 0) {
+    this->body_.clear();
+    this->body_too_big_ = total > MAX_BODY;
+  }
+  if (!this->body_too_big_) this->body_.append(reinterpret_cast<const char *>(data), len);
+}
+
+void GateUI::config_post_(AsyncWebServerRequest *request) {
+#ifdef USE_GATE_CONTROLLER
+  const std::string body = std::move(this->body_);
+  this->body_.clear();
+  if (this->body_too_big_ || body.empty()) {
+    request->send(400, "text/plain", "richiesta non valida");
+    return;
+  }
+  Settings s = this->controller_->settings();
+  const char *err = nullptr;
+  if (!json::parse_json(body, [&](JsonObject o) {
+        err = parse_settings(o, s);
+        return err == nullptr;
+      })) {
+    request->send(400, "text/plain", err != nullptr ? err : "JSON non valido");
+    return;
+  }
+  if (s.wiring_differs(this->controller_->settings()) && !this->controller_->idle()) {
+    request->send(400, "text/plain", "ferma il cancello prima di cambiare finecorsa o direzione");
+    return;
+  }
+  // Deferred: persisting to NVS and touching the state machine belong to the main loop.
+  this->defer([this, s]() {
+    if (const char *e = this->controller_->apply_settings(s)) ESP_LOGW(TAG, "settings rejected: %s", e);
+  });
+#else
+  ESP_LOGI(TAG, "config POST received (preview: not saved)");
+#endif
+  request->send(200, "text/plain", "ok");
+}
 
 void GateUI::setup() {
   // Registered before captive_portal's own handler (handlers match in registration order).
@@ -35,6 +205,30 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
     request->send(r);
   } else if (url == "/api/status") {
     auto body = json::build_json([this](JsonObject root) {
+#ifdef USE_GATE_CONTROLLER
+      auto *c = this->controller_;
+      root["state"] = c->state_name();
+      const gate_fsm::Inputs fin = c->inputs();
+      JsonObject in = root["in"].to<JsonObject>();
+      in["p1"] = fin.photo1;
+      in["p2"] = fin.photo2;
+      in["lo"] = fin.limit_open;
+      in["lc"] = fin.limit_close;
+      in["b1"] = c->input_active(0);
+      in["b2"] = c->input_active(1);
+      in["rf1"] = c->input_active(2);
+      in["rf2"] = c->input_active(3);
+      in["rf3"] = c->input_active(4);
+      in["rf4"] = c->input_active(5);
+      JsonObject out = root["out"].to<JsonObject>();
+      const gate_fsm::Outputs &o = c->outputs();
+      out["pwr"] = o.pwr;
+      out["n"] = o.n;
+      out["dir"] = o.dir_open;
+      out["lamp"] = o.lamp;
+      out["aux"] = o.aux;
+      root["version"] = __DATE__;
+#else
       root["state"] = this->state_;
       const bool moving = this->state_ == "opening" || this->state_ == "closing";
       JsonObject in = root["in"].to<JsonObject>();
@@ -52,6 +246,7 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
       out["lamp"] = moving;
       out["aux"] = false;
       root["version"] = "preview";
+#endif
       JsonObject w = root["wifi"].to<JsonObject>();
       auto *wc = wifi::global_wifi_component;
       w["connected"] = wc->is_connected();
@@ -69,10 +264,12 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
     request->send(200, "application/json", body.c_str());
   } else if (url == "/api/config") {
     if (request->method() == HTTP_POST) {
-      ESP_LOGI(TAG, "config POST received (preview: not saved)");
-      request->send(200, "text/plain", "ok");
+      this->config_post_(request);
     } else {
       auto body = json::build_json([this](JsonObject root) {
+#ifdef USE_GATE_CONTROLLER
+        write_settings(root, this->controller_->settings());
+#else
         root["leaves"] = 1;
         root["photo1_closing"] = "reverse";
         root["photo1_opening"] = "block";
@@ -88,6 +285,17 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
         root["rf3_action"] = "close";
         root["rf4_action"] = "disabled";
         root["rf_lockout_s"] = 1;
+        root["pedestrian_s"] = 6;
+        root["pedestrian_close_s"] = 30;
+        root["aux_mode"] = "manual";
+        root["aux_hold_s"] = 120;
+        root["aux_pulse_s"] = 1;
+        root["notify_timeout"] = true;
+        root["notify_photo"] = false;
+        root["notify_not_closed"] = true;
+        root["notify_state"] = false;
+        root["not_closed_alert_min"] = 10;
+#endif
         char ssid[wifi::SSID_BUFFER_SIZE];
         root["wifi_ssid"] = wifi::global_wifi_component->wifi_ssid_to(ssid);
         root["wifi_connected"] = wifi::global_wifi_component->is_connected();
@@ -96,11 +304,6 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
           root["telegram_token_set"] = this->telegram_->has_token();
           root["telegram_chat_id"] = this->telegram_->chat_id();
         }
-        root["pedestrian_s"] = 6;
-        root["pedestrian_close_s"] = 30;
-        root["aux_mode"] = "ha";
-        root["aux_hold_s"] = 120;
-        root["aux_pulse_s"] = 1;
       });
       request->send(200, "application/json", body.c_str());
     }
@@ -121,9 +324,21 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
   } else if (url == "/api/cmd") {
     const auto &c = request->arg("c");
     ESP_LOGI(TAG, "cmd: %s", c.c_str());
+#ifdef USE_GATE_CONTROLLER
+    gate_fsm::Cmd cmd;
+    if (c == "open") cmd = gate_fsm::Cmd::OPEN;
+    else if (c == "close") cmd = gate_fsm::Cmd::CLOSE;
+    else if (c == "stop") cmd = gate_fsm::Cmd::STOP;
+    else {
+      request->send(400, "text/plain", "comando sconosciuto");
+      return;
+    }
+    this->defer([this, cmd]() { this->controller_->command(cmd); });
+#else
     if (c == "open") this->state_ = "open";
     else if (c == "close") this->state_ = "closed";
     else if (c == "stop") this->state_ = "stopped";
+#endif
     request->send(200, "text/plain", "ok");
   } else {
     request->send(404, "text/plain", "not found");

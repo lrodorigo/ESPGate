@@ -3,6 +3,7 @@
 #include <cstdlib>
 
 #include "gate_logic.h"
+#include "gate_settings.h"
 
 using namespace gate_fsm;
 
@@ -205,7 +206,7 @@ static void test_travel_timeout() {
   Sim s;
   s.in.limit_close = false;
   s.cmd(Cmd::OPEN);
-  s.run(1000 + 500 + 5000 + 3000 + 500);
+  s.run(1000 + 2000 + 100 + 5000 + 3000 + 500);  // preflash + DIR pause + relay delays + travel + margin
   CHECK(s.g.state() == State::STOPPED && s.g.timeout_fault() && !s.g.outputs().pwr);
 }
 
@@ -238,6 +239,287 @@ static void test_boot_all_off_and_stop_in_preflash() {
   CHECK(s.g.state() == State::STOPPED && !s.g.outputs().lamp);
 }
 
+static void test_pedestrian_stops_then_recloses() {
+  Config c = Sim::default_cfg();
+  c.pedestrian_ms = 2000;
+  c.pedestrian_close_ms = 3000;
+  Sim s(c);
+  s.run(100);
+  s.in.limit_close = false;
+  s.cmd(Cmd::PEDESTRIAN);
+  s.run(5000);
+  CHECK(s.g.state() == State::PEDESTRIAN_OPEN && !s.g.outputs().pwr && !s.g.outputs().n);
+  s.run(3500);
+  CHECK(s.g.state() == State::CLOSING);
+}
+
+static void test_open_during_pedestrian_goes_all_the_way() {
+  Config c = Sim::default_cfg();
+  c.pedestrian_ms = 2000;
+  Sim s(c);
+  s.run(100);
+  s.in.limit_close = false;
+  s.cmd(Cmd::PEDESTRIAN);
+  s.run(2000);
+  s.cmd(Cmd::OPEN);
+  s.run(4000);
+  CHECK(s.g.state() == State::OPENING && s.g.outputs().pwr && s.g.outputs().n);
+}
+
+static void test_pedestrian_ignored_when_open_or_moving() {
+  Sim s;
+  s.in.limit_close = false;
+  s.in.limit_open = true;
+  s.run(100);
+  s.cmd(Cmd::PEDESTRIAN);
+  s.run(100);
+  CHECK(s.g.state() == State::OPEN && !s.g.outputs().lamp);
+}
+
+static void test_pedestrian_ignored_when_stopped() {
+  Sim s;
+  s.in.limit_close = false;
+  s.cmd(Cmd::OPEN);
+  s.run(100);
+  s.cmd(Cmd::STOP);
+  s.cmd(Cmd::PEDESTRIAN);
+  s.run(100);
+  CHECK(s.g.state() == State::STOPPED && !s.g.outputs().lamp);
+}
+
+static void test_pedestrian_once_until_closed_limit_seen_again() {
+  Config c = Sim::default_cfg();
+  c.pedestrian_ms = 1000;
+  Sim s(c);
+  s.run(100);
+  s.cmd(Cmd::PEDESTRIAN);
+  s.run(3500);  // motor ran and stopped, closed limit never released
+  CHECK(s.g.state() == State::CLOSED && !s.g.outputs().pwr);
+  s.cmd(Cmd::PEDESTRIAN);
+  s.run(100);
+  CHECK(!s.g.outputs().lamp);
+  s.in.limit_close = false;
+  s.run(100);
+  s.in.limit_close = true;  // new closed edge
+  s.run(100);
+  s.cmd(Cmd::PEDESTRIAN);
+  CHECK(s.g.outputs().lamp);
+}
+
+static void test_toggle_reverse_idle_opens_or_closes() {
+  Sim s;
+  s.run(100);
+  s.in.limit_close = false;
+  s.cmd(Cmd::TOGGLE_REVERSE);  // closed: opens
+  CHECK(s.g.state() == State::OPENING);
+  s.run(100);
+  s.cmd(Cmd::STOP);
+  s.in.limit_open = true;
+  s.run(100);
+  CHECK(s.g.state() == State::OPEN);
+  s.in.limit_open = false;
+  s.in.limit_open = true;
+  s.cmd(Cmd::TOGGLE_REVERSE);  // open: closes
+  s.in.limit_open = false;
+  CHECK(s.g.state() == State::CLOSING);
+}
+
+static void test_toggle_reverse_while_moving_pauses_then_reverses() {
+  Sim s;
+  s.in.limit_close = false;
+  s.cmd(Cmd::OPEN);
+  s.run(2500);
+  CHECK(s.g.outputs().n && s.g.outputs().dir_open);
+  s.cmd(Cmd::TOGGLE_REVERSE);  // one press: stop, pause, reverse
+  s.run(100);
+  CHECK(!s.g.outputs().n && !s.g.outputs().pwr);
+  const uint32_t stopped_at = s.now;
+  while (!s.g.outputs().pwr && s.now - stopped_at < 10000) s.step();
+  CHECK(s.now - stopped_at >= s.cfg.off_before_dir_ms - 100);  // motor idle at least the safety time
+  s.run(500);
+  CHECK(s.g.state() == State::CLOSING && s.g.outputs().n && !s.g.outputs().dir_open);
+}
+
+static void test_toggle_reverse_when_stopped_reverses_last_direction() {
+  Sim s;
+  s.in.limit_close = false;
+  s.cmd(Cmd::OPEN);
+  s.run(2500);
+  s.cmd(Cmd::STOP);
+  s.run(300);
+  CHECK(s.g.state() == State::STOPPED);
+  s.cmd(Cmd::TOGGLE_REVERSE);
+  s.run(5000);
+  CHECK(s.g.state() == State::CLOSING && !s.g.outputs().dir_open);
+}
+
+static void test_pedestrian_open_ignores_normal_auto_close() {
+  Config c = Sim::default_cfg();
+  c.pedestrian_ms = 1000;
+  c.auto_close_ms = 5000;
+  c.auto_close_scope = AutoCloseScope::ALWAYS;
+  Sim s(c);
+  s.run(100);
+  s.in.limit_close = false;
+  s.cmd(Cmd::PEDESTRIAN);
+  s.run(5000);
+  CHECK(s.g.state() == State::PEDESTRIAN_OPEN);
+  s.run(20000);  // pedestrian_close_ms = 0: nobody closes it
+  CHECK(s.g.state() == State::PEDESTRIAN_OPEN && !s.g.outputs().lamp);
+  s.cmd(Cmd::PEDESTRIAN);  // not closed: refused
+  s.run(100);
+  CHECK(!s.g.outputs().lamp);
+}
+
+static void test_auto_close_scope() {
+  for (int always = 0; always < 2; always++) {
+    Config c = Sim::default_cfg();
+    c.auto_close_ms = 5000;
+    c.auto_close_scope = always ? AutoCloseScope::ALWAYS : AutoCloseScope::OPEN_ONLY;
+    Sim s(c);
+    s.in.limit_close = false;
+    s.cmd(Cmd::OPEN);
+    s.run(2500);
+    s.cmd(Cmd::STOP);  // stopped half way
+    s.run(4000);
+    CHECK(s.g.state() == State::STOPPED);  // counting from zero since the stop
+    s.run(2000);
+    CHECK(always ? s.g.state() == State::CLOSING : s.g.state() == State::STOPPED);
+  }
+}
+
+static void test_auto_close_always_not_after_timeout_fault() {
+  Config c = Sim::default_cfg();
+  c.auto_close_ms = 5000;
+  c.auto_close_scope = AutoCloseScope::ALWAYS;
+  Sim s(c);
+  s.in.limit_close = false;
+  s.cmd(Cmd::OPEN);
+  s.run(1000 + 2000 + 100 + 5000 + 3000 + 500);
+  CHECK(s.g.timeout_fault());
+  s.run(10000);
+  CHECK(s.g.state() == State::STOPPED);
+}
+
+static void test_event_timeout_once() {
+  Sim s;
+  s.in.limit_close = false;
+  s.cmd(Cmd::OPEN);
+  s.run(1000 + 2000 + 100 + 5000 + 3000 + 500);
+  CHECK(s.g.take_events() == EV_TIMEOUT);
+  CHECK(s.g.take_events() == 0);
+}
+
+static void test_event_photo_block_and_reverse() {
+  Sim s;
+  s.in.limit_close = false;
+  s.cmd(Cmd::OPEN);
+  s.run(2500);
+  CHECK(s.g.take_events() == 0);
+  s.in.photo1 = true;  // default: block when opening
+  s.run(300);
+  CHECK(s.g.take_events() == EV_PHOTO_BLOCK);
+
+  Sim c;
+  closing_with(c);
+  c.in.photo1 = true;  // default: reverse when closing
+  c.run(300);
+  CHECK(c.g.take_events() == EV_PHOTO_REVERSE);
+}
+
+static void test_aux_ha_toggle() {
+  Sim s;
+  s.cmd(Cmd::AUX);
+  s.run(20);
+  CHECK(s.g.outputs().aux);
+  s.cmd(Cmd::AUX);
+  s.run(20);
+  CHECK(!s.g.outputs().aux);
+}
+
+static void test_aux_courtesy_follows_last_command() {
+  Config c = Sim::default_cfg();
+  c.aux_mode = AuxMode::COURTESY;
+  c.aux_hold_ms = 2000;
+  Sim s(c);
+  s.run(100);
+  CHECK(!s.g.outputs().aux);
+  s.cmd(Cmd::STOP);
+  s.run(1500);
+  CHECK(s.g.outputs().aux);
+  s.cmd(Cmd::STOP);  // restarts the timer
+  s.run(1500);
+  CHECK(s.g.outputs().aux);
+  s.run(1000);
+  CHECK(!s.g.outputs().aux);
+}
+
+static void test_aux_lock_pulses_only_when_opening() {
+  Config c = Sim::default_cfg();
+  c.aux_mode = AuxMode::LOCK;
+  c.aux_pulse_ms = 300;
+  Sim s(c);
+  s.in.limit_close = false;
+  s.cmd(Cmd::OPEN);
+  s.run(100);
+  CHECK(s.g.outputs().aux && s.g.outputs().lamp && !s.g.outputs().pwr);  // before the motor starts
+  s.run(400);
+  CHECK(!s.g.outputs().aux);
+  s.cmd(Cmd::STOP);
+  s.cmd(Cmd::CLOSE);
+  s.run(100);
+  CHECK(!s.g.outputs().aux);
+}
+
+static void test_settings_validation() {
+  Settings s;
+  CHECK(s.validate() == nullptr);
+  Settings a = s;
+  a.open_ms = 0;
+  CHECK(a.validate() != nullptr);
+  a = s;
+  a.leaves = 2;
+  a.action[1] = Action::AUX;
+  CHECK(a.validate() != nullptr);
+  a = s;
+  a.auto_close_ms = 1000;  // 0 or >= 5 s
+  CHECK(a.validate() != nullptr);
+  a = s;
+  a.aux_pulse_ms = 10;
+  CHECK(a.validate() != nullptr);
+  a = s;
+  a.photo_closing[0] = static_cast<PhotoMode>(9);
+  CHECK(a.validate() != nullptr);
+  a = s;
+  a.not_closed_alert_ms = 30000;  // 0 or 1 min .. 24 h
+  CHECK(a.validate() != nullptr);
+  a.not_closed_alert_ms = 0;
+  CHECK(a.validate() == nullptr);
+}
+
+static void test_settings_names_and_apply() {
+  uint8_t v = 0;
+  CHECK(value_of(kActionNames, "pedestrian", v) && v == static_cast<uint8_t>(Action::PEDESTRIAN));
+  CHECK(!value_of(kActionNames, "nope", v));
+  CHECK(value_of(kLimitNames, "l1_close", v) && v == 1);
+  CHECK(value_of(kDirNames, "dir1_opens", v) && v == 1);
+  Settings w;
+  Settings w2 = w;
+  CHECK(!w.wiring_differs(w2));
+  w2.dir1_opens = true;
+  CHECK(w.wiring_differs(w2));
+  CHECK(std::strcmp(name_of(kPhotoNames, static_cast<uint8_t>(PhotoMode::REVERSE)), "reverse") == 0);
+  Settings s;
+  s.photo_opening[1] = PhotoMode::IGNORE;
+  s.open_ms = 12000;
+  s.aux_mode = AuxMode::LOCK;
+  Config c;
+  s.apply_to(c);
+  CHECK(c.photo_opening[1] == PhotoMode::IGNORE && c.open_ms == 12000 && c.aux_mode == AuxMode::LOCK);
+  Settings back = Settings::from_config(c, 250);
+  CHECK(back.open_ms == 12000 && back.blink_ms == 250 && back.photo_opening[1] == PhotoMode::IGNORE);
+}
+
 int main() {
   test_open_close_cycle();
   test_dir_interlock_on_reverse();
@@ -250,6 +532,24 @@ int main() {
   test_travel_timeout();
   test_auto_close();
   test_boot_all_off_and_stop_in_preflash();
+  test_pedestrian_stops_then_recloses();
+  test_open_during_pedestrian_goes_all_the_way();
+  test_pedestrian_ignored_when_open_or_moving();
+  test_pedestrian_ignored_when_stopped();
+  test_pedestrian_once_until_closed_limit_seen_again();
+  test_pedestrian_open_ignores_normal_auto_close();
+  test_auto_close_scope();
+  test_auto_close_always_not_after_timeout_fault();
+  test_toggle_reverse_idle_opens_or_closes();
+  test_toggle_reverse_while_moving_pauses_then_reverses();
+  test_toggle_reverse_when_stopped_reverses_last_direction();
+  test_aux_ha_toggle();
+  test_event_timeout_once();
+  test_event_photo_block_and_reverse();
+  test_aux_courtesy_follows_last_command();
+  test_aux_lock_pulses_only_when_opening();
+  test_settings_validation();
+  test_settings_names_and_apply();
   std::puts("all tests passed");
   return 0;
 }

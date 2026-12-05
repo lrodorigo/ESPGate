@@ -1,11 +1,16 @@
 #pragma once
 
+#include <functional>
+#include <string>
+
 #include "esphome/core/component.h"
 #include "esphome/components/binary_sensor/binary_sensor.h"
 #include "esphome/components/cover/cover.h"
 #include "esphome/components/output/binary_output.h"
+#include "esphome/core/preferences.h"
 
 #include "gate_logic.h"
+#include "gate_settings.h"
 
 namespace esphome::gate_controller {
 
@@ -25,7 +30,11 @@ class GateController : public cover::Cover, public Component {
   void set_photo2(binary_sensor::BinarySensor *s) { this->photo2_ = s; }
   void set_limit_open(binary_sensor::BinarySensor *s) { this->limit_open_ = s; }
   void set_limit_close(binary_sensor::BinarySensor *s) { this->limit_close_ = s; }
-  void set_button(binary_sensor::BinarySensor *s);
+  void set_aux_output(output::BinaryOutput *o) { this->aux_ = o; }
+  // Slots: 0 = B1, 1 = B2, 2..5 = RF1..RF4. What each one does is a runtime setting.
+  void set_input(uint8_t idx, binary_sensor::BinarySensor *s);
+  void set_button(binary_sensor::BinarySensor *s) { this->set_input(0, s); }
+  void set_button2(binary_sensor::BinarySensor *s) { this->set_input(1, s); }
   void set_open_duration(uint32_t v) { this->cfg_.open_ms = v; }
   void set_close_duration(uint32_t v) { this->cfg_.close_ms = v; }
   void set_travel_margin(uint32_t v) { this->cfg_.travel_margin_ms = v; }
@@ -40,17 +49,56 @@ class GateController : public cover::Cover, public Component {
     (closing ? this->cfg_.photo_closing : this->cfg_.photo_opening)[cell] = mode;
   }
 
+  // Runtime API (used by the web UI). Call from the main loop only: use defer() from other tasks.
+  const gate_fsm::Settings &settings() const { return this->settings_; }
+  // Validates, persists to NVS and applies. Returns nullptr, or the reason it was rejected.
+  const char *apply_settings(const gate_fsm::Settings &s);
+  void command(gate_fsm::Cmd c);
+  const char *state_name() const;
+  // State in Italian, for messages ("Chiuso", "In apertura", ...).
+  std::string state_text() const;
+  // Runs a command that came from a chat. Returns the immediate reply ("In apertura", "Già chiuso", ...) and,
+  // if the gate starts moving, reports the final state through the notifier when the movement ends.
+  std::string command_reply(gate_fsm::Cmd c);
+  gate_fsm::Inputs inputs() const { return this->read_inputs_(); }
+  bool input_active(uint8_t idx) const { return this->inputs_[idx] != nullptr && this->inputs_[idx]->state; }
+  const gate_fsm::Outputs &outputs() const { return this->applied_; }
+  bool aux_active() const { return this->aux_level_; }
+  bool idle() const { return this->logic_ != nullptr && this->logic_->phase() == gate_fsm::Phase::IDLE; }
+  // Receives short texts for the user (called from the main loop). The YAML wires it to Telegram.
+  void set_notifier(std::function<void(const std::string &)> f) { this->notifier_ = std::move(f); }
+
  protected:
+  enum NotifyKind : uint8_t { N_TIMEOUT, N_PHOTO, N_NOT_CLOSED, N_STATE };
+  void notify_(NotifyKind kind, const std::string &text);
+  void check_events_(uint32_t now);
+  bool report_final_(gate_fsm::State st);
+  void on_input_(uint8_t idx);
+  void push_settings_();
   void control(const cover::CoverCall &call) override;
   gate_fsm::Inputs read_inputs_() const;
   void apply_outputs_(bool force);
   void apply_lamp_(bool force);
   void publish_();
 
-  output::BinaryOutput *pwr_{nullptr}, *dir_{nullptr}, *n_{nullptr}, *lamp_{nullptr};
+  output::BinaryOutput *pwr_{nullptr}, *dir_{nullptr}, *n_{nullptr}, *lamp_{nullptr}, *aux_{nullptr};
   binary_sensor::BinarySensor *photo1_{nullptr}, *photo2_{nullptr};
   binary_sensor::BinarySensor *limit_open_{nullptr}, *limit_close_{nullptr};
-  gate_fsm::Config cfg_;
+  binary_sensor::BinarySensor *inputs_[gate_fsm::kInputs]{};
+  gate_fsm::Config cfg_;  // YAML values; the UI settings are layered on top
+  gate_fsm::Settings settings_;
+  ESPPreferenceObject pref_;
+  uint32_t rf_last_[4]{};
+  uint8_t rf_seen_{0};
+  bool aux_level_{false};
+  bool dir_level_{false};
+  std::function<void(const std::string &)> notifier_;
+  uint32_t notify_last_[N_STATE]{};  // anti-spam, per kind (state changes are not throttled)
+  uint8_t notify_seen_{0};
+  uint32_t not_closed_since_{0};
+  bool not_closed_armed_{false};
+  bool not_closed_sent_{false};
+  bool watch_{false};  // a chat command is moving the gate: report where it ends up
   gate_fsm::GateLogic *logic_{nullptr};
   gate_fsm::Outputs applied_;
   gate_fsm::State published_state_{gate_fsm::State::UNKNOWN};

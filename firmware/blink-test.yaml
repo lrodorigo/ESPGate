@@ -24,6 +24,13 @@ wifi:
 
 captive_portal:
 
+web_server:
+  port: 80
+
+api:
+  encryption:
+    key: !secret api_key
+
 ota:
   - platform: esphome
 
@@ -31,6 +38,95 @@ output:
   - platform: gpio
     id: status_led
     pin: GPIO4   # ESP_LED_GR, active HIGH
+
+# Inputs show the raw pin level: ON = HIGH, OFF = LOW (optocoupler conducting = LOW); CONFIG button is inverted
+binary_sensor:
+  - platform: gpio
+    name: "L1 Open limit"
+    pin:
+      number: GPIO12
+      mode:
+        input: true
+    filters:
+      - delayed_on_off: 30ms
+  - platform: gpio
+    name: "L2 Closed limit"
+    pin:
+      number: GPIO11
+      mode:
+        input: true
+    filters:
+      - delayed_on_off: 30ms
+  - platform: gpio
+    name: "P1 Photocell 1"
+    pin:
+      number: GPIO9
+      mode:
+        input: true
+    filters:
+      - delayed_on_off: 30ms
+  - platform: gpio
+    name: "P2 Photocell 2"
+    pin:
+      number: GPIO10
+      mode:
+        input: true
+    filters:
+      - delayed_on_off: 30ms
+  - platform: gpio
+    name: "B1 Button 1"
+    pin:
+      number: GPIO38
+      mode:
+        input: true
+    filters:
+      - delayed_on_off: 30ms
+  - platform: gpio
+    name: "B2 Button 2"
+    pin:
+      number: GPIO39
+      mode:
+        input: true
+    filters:
+      - delayed_on_off: 30ms
+  # On-board buttons (input only, strapping/user pins)
+  - platform: gpio
+    name: "CONFIG button"
+    pin:
+      number: GPIO13
+      mode:
+        input: true
+      inverted: true
+    filters:
+      - delayed_on_off: 30ms
+
+# Bench test only: no interlock, do not connect 230 V loads.
+switch:
+  - platform: gpio
+    name: "Motor PWR"
+    id: relay_pwr
+    pin: GPIO16
+    restore_mode: ALWAYS_OFF
+  - platform: gpio
+    name: "Motor DIR"
+    id: relay_dir
+    pin: GPIO7
+    restore_mode: ALWAYS_OFF
+  - platform: gpio
+    name: "N1"
+    id: relay_n1
+    pin: GPIO15
+    restore_mode: ALWAYS_OFF
+  - platform: gpio
+    name: "N2 (AUX)"
+    id: relay_n2
+    pin: GPIO5
+    restore_mode: ALWAYS_OFF
+  - platform: gpio
+    name: "Lamp"
+    id: relay_lamp
+    pin: GPIO6
+    restore_mode: ALWAYS_OFF
 
 # Wi-Fi connected: solid on. Not connected (AP / captive portal): regular 1 Hz blink.
 interval:
