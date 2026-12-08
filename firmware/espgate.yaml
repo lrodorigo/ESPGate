@@ -192,6 +192,7 @@ gate_telegram:
 gate_ui:
   controller_id: gate
   telegram_id: tg
+  password: !secret ui_password  # login: admin
 
 http_request:
   verify_ssl: false

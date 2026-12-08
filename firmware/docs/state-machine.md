@@ -154,7 +154,7 @@ Le fotocellule sono valutate in `tick()` prima dello `switch` delle fasi, quindi
 ## 7. Timeout, finecorsa, autochiusura
 
 - **Finecorsa**: in `RUNNING`, `limit_open` (apertura) o `limit_close` (chiusura) fermano la corsa con stato `OPEN` o `CLOSED`.
-- **Timeout di corsa**: se `RUNNING` dura più di `open_ms`/`close_ms` + `travel_margin_ms`, si ferma in `STOPPED` e `timeout_fault()` diventa true. Il flag si azzera all'avvio della corsa successiva. Il tempo parte da quando N si chiude, non dal comando.
+- **Timeout di corsa**: se `RUNNING` dura più di `open_ms`/`close_ms` + `travel_margin_ms`, si ferma in `STOPPED` e `timeout_fault()` diventa true. Il flag si azzera all'avvio della corsa successiva. Finché è attivo l'autochiusura non parte, con qualsiasi ambito e anche se un finecorsa passa poi ad "aperto". Il tempo parte da quando N si chiude, non dal comando.
 - **Senza finecorsa** la corsa finisce quindi sempre per timeout, con stato `STOPPED` e flag attivo: il solo tempo non basta a dichiarare "aperto".
 - **Autochiusura** (`auto_close_ms`, 0 = disabilitata), valutata in `IDLE` con stato `OPEN`:
   1. si arma al primo ciclo con stato `OPEN`;

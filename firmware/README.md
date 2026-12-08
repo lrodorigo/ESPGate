@@ -9,9 +9,7 @@ Stato dei lavori e cose non ancora implementate: sezione [11](#11-stato-e-limiti
 ```
 firmware/
 ├── espgate.yaml                    # config ESPHome (pin, entità, valori di default)
-├── ui-preview-c3.yaml              # anteprima della UI su una ESP32-C3 nuda (API simulate)
-├── blink-test.yaml                 # prova minima della scheda
-├── secrets.yaml                    # NON committare: api_key, ap_password
+├── secrets.yaml                    # NON committare: api_key, ap_password, ui_password
 ├── ui/
 │   └── config.html                 # pagina di configurazione (incorporata nel firmware, gzip)
 ├── components/
@@ -163,7 +161,9 @@ Abilitata con `auto_close_s` (da 5 a 600 s, 0 = disabilitata). Il conto parte qu
 
 Il menu "Attivazione chiusura automatica" sceglie da quali stati parte:
 - **Solo da completamente aperto** (default): solo con il Finecorsa Apertura attivo.
-- **Sempre**: anche se il cancello è fermo a metà corsa (stato `stopped`). Non parte da stato ignoto, né dopo un timeout di corsa (per evitare cicli timeout-chiusura-timeout), né dopo il pedonale.
+- **Sempre**: anche se il cancello è fermo a metà corsa (stato `stopped`). Non parte da stato ignoto, né dopo il pedonale.
+
+**Dopo un timeout di corsa l'autochiusura è disattivata**, con qualsiasi impostazione: il cancello potrebbe essere bloccato o un finecorsa guasto. Resta disattivata anche se poi il Finecorsa Apertura si attiva; torna a funzionare dopo il primo comando (pulsante, RF, UI, Telegram, Home Assistant) che fa ripartire il cancello.
 
 ### 5.6 Uscita AUX (1 anta)
 
@@ -245,6 +245,8 @@ Nel blocco `cover` di `espgate.yaml`: `open_duration`, `close_duration`, `prefla
 
 La UI è la pagina `ui/config.html`, incorporata nel firmware. `gate_ui` risponde a **ogni GET** con la pagina (così funziona anche come captive portal sull'AP "ESPGate"), quindi il `web_server` di ESPHome non può convivere: non è nel YAML.
 
+**Password.** La pagina e tutte le API chiedono utente `admin` e la password `ui_password` di `secrets.yaml` (autenticazione HTTP Basic: la chiede il browser e la ricorda). Con `password: ""` in `gate_ui` l'accesso è libero. La password viaggia in chiaro (HTTP, non HTTPS): protegge da chi è sulla rete per caso, non da chi la intercetta.
+
 La pagina ha lo **Stato** con i pulsanti Apri / Stop / Chiudi, la **Diagnostica** (ingressi e uscite dal vivo, con il verso della marcia nel riquadro "Fase motore") e tre schede: **Tipologia e Cablaggio**, **Ingressi**, **Rete**. Un unico pulsante "Salva configurazione" salva tutto.
 
 ### API
@@ -256,20 +258,19 @@ La pagina ha lo **Stato** con i pulsanti Apri / Stop / Chiudi, la **Diagnostica*
 | `/api/config` | POST | JSON con le impostazioni. Le chiavi mancanti mantengono il valore attuale. Valori non validi: **HTTP 400** con il messaggio |
 | `/api/cmd?c=open\|close\|stop` | POST | Comando al cancello |
 | `/api/net?ssid=&psk=&tg_on=&tg_chat=&tg_token=` | POST | Wi-Fi di casa e Telegram (nella query: il web server espone solo quelle) |
+| `/api/tg/find?tg_token=` | POST | Avvia la ricerca della chat per 3 minuti (token vuoto = quello salvato) |
+| `/api/tg/chats` | GET | Ricerca in corso: secondi rimasti, errore, chat trovate |
+| `/api/tg/reset` | POST | Cancella token e chat, il bot smette di interrogare Telegram |
 
 Il salvataggio su NVS e i comandi passano dal ciclo principale di ESPHome, non dal thread HTTP. Il token Telegram non viene mai rimandato alla pagina.
 
 Esempio:
 
 ```bash
-curl http://IP/api/config
-curl -X POST http://IP/api/config -H 'Content-Type: application/json' -d '{"open_s":10,"aux_mode":"lock"}'
-curl -X POST 'http://IP/api/cmd?c=open'
+curl -u admin:PASSWORD http://IP/api/config
+curl -u admin:PASSWORD -X POST http://IP/api/config -H 'Content-Type: application/json' -d '{"open_s":10,"aux_mode":"lock"}'
+curl -u admin:PASSWORD -X POST 'http://IP/api/cmd?c=open'
 ```
-
-### Anteprima su ESP32-C3
-
-`ui-preview-c3.yaml` compila `gate_ui` senza il controller (nessun `controller_id`): le API sono simulate e nulla viene salvato. Serve a provare l'aspetto della pagina su una scheda nuda.
 
 ## 8. Home Assistant e Telegram
 
@@ -329,7 +330,7 @@ esphome run espgate.yaml --device espgate.local    # dal 2° in poi: OTA
 esphome logs espgate.yaml
 ```
 
-`secrets.yaml` contiene solo `api_key` (chiave API per Home Assistant, es. `openssl rand -base64 32`) e `ap_password` (password dell'AP "ESPGate"). Wi-Fi di casa, token e chat Telegram si inseriscono dalla UI e restano in NVS. L'OTA non ha password: la protegge la password del Wi-Fi. Se l'OTA fallisce, si usa la UART (header J4).
+`secrets.yaml` contiene solo `api_key` (chiave API per Home Assistant, es. `openssl rand -base64 32`), `ap_password` (password dell'AP "ESPGate") e `ui_password` (password della pagina di configurazione, utente `admin`). Wi-Fi di casa, token e chat Telegram si inseriscono dalla UI e restano in NVS. L'OTA non ha password: la protegge la password del Wi-Fi. Se l'OTA fallisce, si usa la UART (header J4).
 
 **Dopo ogni modifica a `ui/config.html` o al C++ bisogna ricompilare e riflashare**: la pagina è incorporata nel binario.
 
@@ -359,17 +360,17 @@ Il simulatore controlla ad ogni passo da 10 ms le invarianti dei relè (per entr
 
 - Compilare `secrets.yaml`.
 - Verificare il verso del relè DIR (default: eccitato = apre) e quale finecorsa apre. Si regolano da UI.
-- Verificare polarità e pin di B2 e RF (misurati a banco solo per B1/B2).
 
 ## 11. Stato e limiti noti
 
-Implementato: macchina a stati con pre-lampeggio, interblocchi, finecorsa, timeout, fotocellule, azioni di pulsanti/RF, pedonale, autochiusura con ambito, AUX (manuale, cortesia, serratura), modalità 2 ante (ritardi, tempi per anta, stima della posizione, tre modalità di finecorsa), cablaggio configurabile, UI e API con persistenza in NVS, Telegram, switch AUX in Home Assistant.
+Implementato: macchina a stati con pre-lampeggio, interblocchi, finecorsa, timeout, fotocellule, azioni di pulsanti/RF, pedonale, autochiusura con ambito, AUX (manuale, cortesia, serratura), modalità 2 ante (ritardi, tempi per anta, stima della posizione, tre modalità di finecorsa), cablaggio configurabile, UI e API con persistenza in NVS, Telegram, switch AUX in Home Assistant, password della pagina.
 
-**Non implementato:**
-- **Due ante:** mai provate a banco né con motori reali. La stima della posizione dipende da carico e temperatura, come il pedonale.
+Tutto il firmware è stato provato a banco sulla scheda prodotta.
+
+**Non ancora fatto:**
+- **Due ante:** provate a banco, non ancora con motori reali. La stima della posizione dipende da carico e temperatura, come il pedonale.
 - Stato `FAULT` e watchdog del loop (previsti nel piano iniziale).
 - Notifica Telegram all'avvio se le impostazioni sono state ripristinate ai default.
 - Prove con motore reale e cicli di durata.
-- Telegram non è mai stato provato su una scheda con un token reale.
 
 Documenti di dettaglio: [docs/state-machine.md](docs/state-machine.md) (fasi e invarianti) e [docs/plan-inputs-aux.md](docs/plan-inputs-aux.md) (piano originale di ingressi, AUX e 2 ante).

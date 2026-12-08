@@ -218,7 +218,8 @@ void GateUI::setup() {
   this->base_->init();
 }
 
-void GateUI::dump_config() { ESP_LOGCONFIG(TAG, "Gate UI: %u bytes (gzip)", (unsigned) this->html_len_); }
+void GateUI::dump_config() { ESP_LOGCONFIG(TAG, "Gate UI: %u bytes (gzip), password: %s", (unsigned) this->html_len_,
+                YESNO(!this->password_.empty())); }
 
 // Any GET gets the UI: OS connectivity probes (/generate_204, /hotspot-detect.html, /connecttest.txt, ...)
 // then see a non-"success" answer and flag the network as a captive portal.
@@ -227,6 +228,12 @@ bool GateUI::canHandle(AsyncWebServerRequest *request) const {
 }
 
 void GateUI::handleRequest(AsyncWebServerRequest *request) {
+#ifdef USE_WEBSERVER_AUTH
+  if (!this->password_.empty() && !request->authenticate("admin", this->password_.c_str())) {
+    request->requestAuthentication("ESPGate");
+    return;
+  }
+#endif
   char buf[AsyncWebServerRequest::URL_BUF_SIZE];
   StringRef ref = request->url_to(buf);
   std::string_view url(ref.c_str(), ref.size());

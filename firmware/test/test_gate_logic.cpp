@@ -412,6 +412,23 @@ static void test_auto_close_always_not_after_timeout_fault() {
   CHECK(s.g.state() == State::STOPPED);
 }
 
+static void test_no_auto_close_after_timeout_even_if_open_limit_appears() {
+  Config c = Sim::default_cfg();
+  c.auto_close_ms = 5000;  // default scope: only from fully open
+  Sim s(c);
+  s.in.limit_close = false;
+  s.cmd(Cmd::OPEN);
+  s.run(1000 + 2000 + 100 + 5000 + 3000 + 500);
+  CHECK(s.g.timeout_fault());
+  s.in.limit_open = true;  // late or flickering limit after the timeout
+  s.run(100);
+  CHECK(s.g.state() == State::OPEN);
+  s.run(20000);
+  CHECK(s.g.state() == State::OPEN && !s.g.outputs().pwr);
+  s.cmd(Cmd::CLOSE);  // a command clears the fault: auto-close works again on the next opening
+  CHECK(!s.g.timeout_fault());
+}
+
 static void test_event_timeout_once() {
   Sim s;
   s.in.limit_close = false;
@@ -973,6 +990,7 @@ int main() {
   test_toggle_reverse_while_moving_pauses_then_reverses();
   test_toggle_reverse_when_stopped_reverses_last_direction();
   test_aux_ha_toggle();
+  test_no_auto_close_after_timeout_even_if_open_limit_appears();
   test_event_timeout_once();
   test_event_photo_block_and_reverse();
   test_aux_courtesy_follows_last_command();

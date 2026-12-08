@@ -379,9 +379,11 @@ void GateLogic::update_idle_state(uint32_t now, const Inputs &in) {
     }
   }
 
+  // After a travel timeout nothing closes by itself, even if a limit later reports "open": only a command
+  // (which clears the fault) moves the gate again.
   const bool can_auto_close =
-      state_ == State::OPEN ||
-      (cfg_.auto_close_scope == AutoCloseScope::ALWAYS && state_ == State::STOPPED && !timeout_fault_);
+      !timeout_fault_ &&
+      (state_ == State::OPEN || (cfg_.auto_close_scope == AutoCloseScope::ALWAYS && state_ == State::STOPPED));
   if (cfg_.auto_close_ms == 0 || !can_auto_close) {
     auto_close_armed_ = false;
     return;

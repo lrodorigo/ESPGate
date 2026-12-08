@@ -22,6 +22,7 @@ CONF_HTML = "html"
 CONF_TELEGRAM_ID = "telegram_id"
 CONF_CONTROLLER_ID = "controller_id"
 CONF_RAW_DATA_ID = "raw_data_id"
+CONF_PASSWORD = "password"
 
 CONFIG_SCHEMA = cv.Schema(
     {
@@ -32,6 +33,8 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Optional(CONF_TELEGRAM_ID): cv.use_id(GateTelegram),
         # Without it the API is mocked (bench preview on a bare board).
         cv.Optional(CONF_CONTROLLER_ID): cv.use_id(GateController),
+        # Asked by the browser (user "admin") for every page and API call. Empty: no password.
+        cv.Optional(CONF_PASSWORD, default=""): cv.string,
     }
 ).extend(cv.COMPONENT_SCHEMA)
 
@@ -40,6 +43,9 @@ async def to_code(config):
     base = await cg.get_variable(config[CONF_WEB_SERVER_BASE_ID])
     var = cg.new_Pvariable(config[CONF_ID], base)
     await cg.register_component(var, config)
+    if config[CONF_PASSWORD]:
+        cg.add_define("USE_WEBSERVER_AUTH")  # enables authenticate() in the web server
+        cg.add(var.set_password(config[CONF_PASSWORD]))
     if CONF_TELEGRAM_ID in config:
         cg.add(var.set_telegram(await cg.get_variable(config[CONF_TELEGRAM_ID])))
     if CONF_CONTROLLER_ID in config:

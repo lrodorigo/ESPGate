@@ -36,16 +36,11 @@
 
 ## 📌 Project Status
 
-> ### 🙋 Looking for expenses split!
-> Help me get the first `5` boards made: **3 spots available at ~`55–60 €` each.**
-
-* 🧪 **Stage:** Design updated with **double-leaf support** and an **RF receiver** (see [Changelog](#-changelog)), **not ordered yet**. Some sections below (renders, terminals, architecture) may still describe the previous single-leaf revision.
-* 📦 **Batch:** The first prototype batch (PCB + SMT assembly from JLCPCB, `5` boards) is ready in the cart and will be ordered as soon as the 3 spare boards find a home.
-* 🤝 **Looking for 3 early adopters:** I keep `2` boards for myself and I'm looking for `3` people willing to refund the cost of the other three boards (about `55–60 €` per board). Spending ~`300 €` for just two boards makes no sense, so splitting the batch is what makes this prototype run viable.
-* 🛡️ **Risk is mine:** I will personally perform the **first power-up** and bring-up of every board. If a board doesn't work, that's on me, not on you.
+* ✅ **Hardware:** the first batch (PCB + SMT assembly from JLCPCB, revision with **double-leaf support** and **RF receiver**, see [Changelog](#-changelog)) has been **produced and delivered**.
+* ✅ **Firmware:** feature-complete and **fully bench-tested** on the produced board (see [firmware/README.md](firmware/README.md)).
+* 🧪 **Next step:** field test with real motors and long-run cycles.
+* 🖼️ **Note:** some sections below (renders, terminals, architecture) may still describe the previous single-leaf revision.
 * 📬 **Interested?** Open an issue or get in touch.
-
-![JLCPCB cart](docs/project-status.png)
 
 ---
 
@@ -63,6 +58,7 @@
   * `SMA` connector on the PCB for an external antenna.
   * The `4` RF channels are wired to independent ESP32 GPIOs, not in parallel with the push-buttons.
 * 📍 **Pinout:** updated to the current schematic.
+* 💾 **Firmware:** single and double leaf, photocell modes (block / reverse / wait), pedestrian opening, auto-close, `AUX` modes, configurable wiring, web configuration page protected by a password, Telegram bot with guided chat setup, Home Assistant integration.
 
 ---
 
@@ -137,7 +133,7 @@
 ## 🚀 Quick Start (ESPHome)
 
 * **1. Flash:** Connect a `3.3V` USB-to-UART adapter to the `ESP` header (`+`, `-`, `RX`, `TX`), hold `FLASH`, and press `RESET`.
-* **2. Configure:** Load the ESPHome YAML configuration, set `secrets.yaml` (Wi-Fi + API key), and tune `open_duration` / `close_duration`.
+* **2. Configure:** Fill `firmware/secrets.yaml` (`api_key`, `ap_password`, `ui_password`) and flash `firmware/espgate.yaml`. Join the `ESPGate` Wi-Fi AP, open the configuration page (user `admin`, password `ui_password`), enter the home Wi-Fi and set travel times, wiring and inputs. Details in [firmware/README.md](firmware/README.md).
 * **3. Bench Test:** Verify limit switches (`L1`, `L2`) and photocells (`P1`, `P2`) via onboard diagnostic LEDs before connecting `230V AC` motor leads.
 
 ---

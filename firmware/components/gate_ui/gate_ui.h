@@ -25,6 +25,7 @@ class GateUI : public AsyncWebHandler, public Component {
     this->html_len_ = len;
   }
 
+  void set_password(const std::string &p) { this->password_ = p; }
   void set_telegram(gate_telegram::GateTelegram *t) { this->telegram_ = t; }
 #ifdef USE_GATE_CONTROLLER
   void set_controller(gate_controller::GateController *c) { this->controller_ = c; }
@@ -43,6 +44,7 @@ class GateUI : public AsyncWebHandler, public Component {
 #ifdef USE_GATE_CONTROLLER
   gate_controller::GateController *controller_{nullptr};
 #endif
+  std::string password_;  // HTTP Basic, user "admin"; empty = open
   std::string body_;  // JSON POST body: read_body_() on ESP-IDF, handleBody() on other web server backends
   bool body_too_big_{false};
   const uint8_t *html_{nullptr};

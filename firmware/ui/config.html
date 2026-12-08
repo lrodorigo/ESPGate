@@ -43,6 +43,8 @@ button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-wei
 .info{width:22px;height:22px;padding:0;margin-left:6px;border-radius:50%;font:600 13px/1 serif;font-style:italic;color:var(--acc);text-transform:none;vertical-align:middle}
 dialog.help{margin:auto;background:var(--card,#1a222d);color:var(--txt);border:1px solid var(--line);border-radius:14px;padding:16px;max-width:min(92vw,520px);max-height:85vh}
 dialog.help::backdrop{background:#000a}
+dialog.help{overscroll-behavior:contain}
+html.lock,html.lock body{overflow:hidden}
 dialog.help h3{font-size:14px;margin:12px 0 6px}
 dialog.help h3:first-child{margin-top:0}
 dialog.help ul{margin:0;padding-left:18px;color:var(--mut);font-size:13px;line-height:1.5}
@@ -171,7 +173,7 @@ button.primary{position:sticky;bottom:10px;z-index:5;box-shadow:0 4px 14px #0009
     <span class="num"><input type="number" min="5" max="600" step="1" name="auto_close_s"><span>s</span></span>
   </div>
   <div class="row" id="acScope">
-    <label>Attivazione chiusura automatica<small>"Solo da completamente aperto": parte solo con il cancello aperto del tutto. "Sempre": parte anche se il cancello è fermo a metà corsa. Non parte dopo un timeout di corsa; dopo l'apertura pedonale vale solo "Richiudi dopo".</small></label>
+    <label>Attivazione chiusura automatica<small>"Solo da completamente aperto": parte solo con il cancello aperto del tutto. "Sempre": parte anche se il cancello è fermo a metà corsa. Dopo un timeout di corsa resta disattivata finché non dai un nuovo comando; dopo l'apertura pedonale vale solo "Richiudi dopo".</small></label>
     <select name="auto_close_scope"><option value="open_only">Solo da completamente aperto</option><option value="always">Sempre</option></select>
   </div>
 </section>
@@ -187,7 +189,7 @@ button.primary{position:sticky;bottom:10px;z-index:5;box-shadow:0 4px 14px #0009
 
 <div class="tab" id="tab-inputs">
 <section class="card">
-  <h2>Fotocellule<button type="button" class="info" title="Cosa fanno le opzioni" onclick="photoHelp.showModal()">i</button></h2>
+  <h2>Fotocellule<button type="button" class="info" title="Cosa fanno le opzioni" onclick="help(photoHelp)">i</button></h2>
   <h3 class="sub">Fotocellula 1</h3>
   <div class="row"><label>In chiusura</label><select id="photo1_closing"></select></div>
   <div class="row"><label>In apertura</label><select id="photo1_opening"></select></div>
@@ -197,9 +199,8 @@ button.primary{position:sticky;bottom:10px;z-index:5;box-shadow:0 4px 14px #0009
 </section>
 
 <section class="card">
-  <h2>Pulsanti e telecomandi</h2>
+  <h2>Pulsanti e telecomandi<button type="button" class="info" title="Cosa fanno le azioni" onclick="help(actsHelp)">i</button></h2>
   <div id="acts"></div>
-  <div class="row"><label><small>L'azione "AUX" dipende dalla funzione dell'uscita AUX: Manuale = commuta il relè; Luce di cortesia = riaccende la luce e riavvia il timer; Elettroserratura = impulso di sblocco.</small></label></div>
   <div class="row"><label>Blocco anti-ripetizione RF<small>Ignora gli impulsi ravvicinati dello stesso canale</small></label><span class="num"><input type="number" min="0" max="5" step="0.1" name="rf_lockout_s"><span>s</span></span></div>
 </section>
 
@@ -274,6 +275,11 @@ button.primary{position:sticky;bottom:10px;z-index:5;box-shadow:0 4px 14px #0009
   <form method="dialog"><button>Chiudi</button></form>
 </dialog>
 
+<dialog class="help" id="actsHelp">
+  <h3>Azioni di pulsanti e telecomandi</h3><ul id="helpActs"></ul>
+  <form method="dialog"><button>Chiudi</button></form>
+</dialog>
+
 <script>
 const $=s=>document.querySelector(s);
 // "wait" stops and opens once the beam is clear: "reverse when clear" while closing, "pause and resume" while opening.
@@ -291,7 +297,15 @@ const DEF={leaves:1,limit_mode:"none",open2_s:25,close2_s:25,limit_map:"l1_open"
 const PHOTO_KEYS=["photo1_closing","photo1_opening","photo2_closing","photo2_opening"];
 const IN=[["p1","Fotocellula 1"],["p2","Fotocellula 2"],["lo","Finecorsa Apertura"],["lc","Finecorsa Chiusura"],["b1","Pulsante B1"],["b2","Pulsante B2"],["rf1","RF 1"],["rf2","RF 2"],["rf3","RF 3"],["rf4","RF 4"]];
 const OUT=[["pwr","Fase motore"],["n","Neutro motore"],["lamp","Lampeggiante"],["aux","AUX"]];
-const ACTS=[["disabled","Disabilitato"],["open","Solo apre"],["close","Solo chiude"],["toggle","Apri-Ferma-Chiudi"],["toggle_reverse","Apri/Chiudi o Inverti"],["stop","Stop"],["pedestrian","Pedonale"],["aux","AUX"]];
+// [value, label, description for the info dialog]
+const ACTS=[["disabled","Disabilitato","l'ingresso viene ignorato."],
+  ["open","Solo apre","comanda sempre l'apertura, anche se il cancello è fermo a metà o sta chiudendo."],
+  ["close","Solo chiude","comanda sempre la chiusura, anche se il cancello è fermo a metà o sta aprendo."],
+  ["toggle","Apri-Ferma-Chiudi","da chiuso apre, da aperto chiude; se il cancello si muove lo ferma. Da fermo a metà riparte nel verso opposto all'ultimo."],
+  ["toggle_reverse","Apri/Chiudi o Inverti","come Apri-Ferma-Chiudi, ma se il cancello si muove inverte subito il verso invece di fermarlo."],
+  ["stop","Stop","ferma il cancello se è in movimento (anche in pausa per una fotocellula); da fermo non fa nulla."],
+  ["pedestrian","Pedonale","apre solo l'anta 1 per il tempo impostato in Apertura pedonale. Funziona solo a cancello chiuso."],
+  ["aux","AUX","comanda l'uscita AUX secondo la sua funzione: Manuale = commuta il relè; Luce di cortesia = riaccende la luce e riavvia il timer; Elettroserratura = impulso di sblocco. Con 2 ante non è disponibile (l'uscita AUX fa da neutro dell'anta 2)."]];
 const INPUTS=[["b1","Pulsante B1"],["b2","Pulsante B2"],["rf1","RF canale 1"],["rf2","RF canale 2"],["rf3","RF canale 3"],["rf4","RF canale 4"]];
 function showTab(t){
   document.querySelectorAll(".tab").forEach(e=>e.classList.toggle("on",e.id=="tab-"+t));
@@ -371,8 +385,13 @@ function photoSel(id,opts,val){
   e.value=val;if(e.selectedIndex<0)e.selectedIndex=0;
 }
 const helpList=o=>o.map(([,t,x])=>`<li><b>${t}</b>: ${x}</li>`).join("");
-$("#helpClosing").innerHTML=helpList(PHOTO_CLOSING);$("#helpOpening").innerHTML=helpList(PHOTO_OPENING);
-$("#photoHelp").onclick=e=>{if(e.target.id=="photoHelp")e.target.close()};  // tap outside closes
+$("#helpClosing").innerHTML=helpList(PHOTO_CLOSING);$("#helpOpening").innerHTML=helpList(PHOTO_OPENING);$("#helpActs").innerHTML=helpList(ACTS);
+// The page behind does not scroll while a help dialog is open.
+function help(d){d.showModal();document.documentElement.classList.add("lock")}
+document.querySelectorAll("dialog.help").forEach(d=>{
+  d.onclick=e=>{if(e.target==d)d.close()};  // tap outside closes
+  d.onclose=()=>document.documentElement.classList.remove("lock");
+});
 function toast(t){const m=$("#msg");m.textContent=t;m.classList.add("show");setTimeout(()=>m.classList.remove("show"),2200)}
 // Effective limit use: 1 leaf always has an open and a close limit.
 const limitMode=()=>getSeg("leaves")=="2"?$("#limit_mode").value:"shared";

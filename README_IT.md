@@ -35,6 +35,15 @@
 ---
 
 
+## 📌 Stato del progetto
+
+* ✅ **Hardware:** il primo lotto (PCB + montaggio SMT da JLCPCB, revisione con **doppia anta** e **ricevitore RF**, vedi [Changelog](#-changelog)) è stato **prodotto e consegnato**.
+* ✅ **Firmware:** completo e **interamente provato a banco** sulla scheda prodotta (vedi [firmware/README.md](firmware/README.md)).
+* 🧪 **Prossimo passo:** prova sul campo con motori reali e cicli di durata.
+* 📬 **Interessato?** Apri una issue o contattami.
+
+---
+
 ## 📝 Changelog
 
 ### Non rilasciato (rispetto alla v1.0)
@@ -49,6 +58,7 @@
   * Connettore `SMA` sul PCB per l'antenna esterna.
   * I `4` canali RF sono collegati a GPIO dell'ESP32 indipendenti, non in parallelo ai pulsanti.
 * 📍 **Pinout:** aggiornato allo schema elettrico attuale.
+* 💾 **Firmware:** anta singola e doppia, modalità delle fotocellule (blocca / inverti / attesa), apertura pedonale, chiusura automatica, modalità `AUX`, cablaggio configurabile, pagina web di configurazione protetta da password, bot Telegram con configurazione guidata della chat, integrazione con Home Assistant.
 
 ---
 
@@ -122,7 +132,7 @@
 ## 🚀 Avvio rapido (ESPHome)
 
 * **1. Flash:** collega un adattatore USB-UART a `3.3V` all'header `ESP` (`+`, `-`, `RX`, `TX`), tieni premuto `FLASH` e premi `RESET`.
-* **2. Configura:** carica la configurazione YAML di ESPHome, imposta `secrets.yaml` (Wi-Fi + chiave API) e regola `open_duration` / `close_duration`.
+* **2. Configura:** compila `firmware/secrets.yaml` (`api_key`, `ap_password`, `ui_password`) e flasha `firmware/espgate.yaml`. Collegati all'AP Wi-Fi `ESPGate`, apri la pagina di configurazione (utente `admin`, password `ui_password`), inserisci il Wi-Fi di casa e imposta tempi di corsa, cablaggio e ingressi. Dettagli in [firmware/README.md](firmware/README.md).
 * **3. Test a banco:** verifica finecorsa (`L1`, `L2`) e fotocellule (`P1`, `P2`) tramite i LED diagnostici a bordo prima di collegare i cavi del motore a `230V AC`.
 
 ---
