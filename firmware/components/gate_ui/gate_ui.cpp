@@ -3,6 +3,7 @@
 #include "esphome/core/log.h"
 #include "esphome/components/json/json_util.h"
 #include "esphome/components/wifi/wifi_component.h"
+#include <cinttypes>
 #include <cmath>
 #include <string_view>
 
@@ -355,6 +356,38 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
       const std::string token = request->arg("tg_token"), chat = request->arg("tg_chat");
       this->defer([this, on, token, chat]() { this->telegram_->configure(on, token, chat); });
     }
+    request->send(200, "text/plain", "ok");
+  } else if (url == "/api/tg/find" && request->method() == HTTP_POST) {
+    if (this->telegram_ == nullptr) {
+      request->send(404, "text/plain", "Telegram non disponibile");
+      return;
+    }
+    const std::string token = request->arg("tg_token");  // empty: use the saved one
+    if (token.empty() && !this->telegram_->has_token()) {
+      request->send(400, "text/plain", "Incolla prima il token del bot");
+      return;
+    }
+    this->defer([this, token]() { this->telegram_->start_discovery(token); });
+    request->send(200, "text/plain", "ok");
+  } else if (url == "/api/tg/chats") {
+    std::vector<gate_telegram::GateTelegram::Chat> chats;
+    std::string error;
+    const uint32_t left = this->telegram_ != nullptr ? this->telegram_->discovery(chats, error) : 0;
+    auto body = json::build_json([&](JsonObject root) {
+      root["left_s"] = left;
+      root["error"] = error;
+      JsonArray a = root["chats"].to<JsonArray>();
+      for (const auto &c : chats) {
+        JsonObject o = a.add<JsonObject>();
+        char id[24];
+        snprintf(id, sizeof(id), "%" PRId64, c.id);
+        o["id"] = id;  // as text, ready for the chat id field
+        o["name"] = c.name;
+      }
+    });
+    request->send(200, "application/json", body.c_str());
+  } else if (url == "/api/tg/reset" && request->method() == HTTP_POST) {
+    if (this->telegram_ != nullptr) this->defer([this]() { this->telegram_->reset(); });
     request->send(200, "text/plain", "ok");
   } else if (url == "/api/cmd") {
     const auto &c = request->arg("c");

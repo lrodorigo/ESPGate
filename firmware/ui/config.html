@@ -40,6 +40,15 @@ button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-wei
 .row:first-of-type{border-top:0;padding-top:0}
 .row label{flex:1}
 .row small{display:block;color:var(--mut);font-size:12px}
+.info{width:22px;height:22px;padding:0;margin-left:6px;border-radius:50%;font:600 13px/1 serif;font-style:italic;color:var(--acc);text-transform:none;vertical-align:middle}
+dialog.help{margin:auto;background:var(--card,#1a222d);color:var(--txt);border:1px solid var(--line);border-radius:14px;padding:16px;max-width:min(92vw,520px);max-height:85vh}
+dialog.help::backdrop{background:#000a}
+dialog.help h3{font-size:14px;margin:12px 0 6px}
+dialog.help h3:first-child{margin-top:0}
+dialog.help ul{margin:0;padding-left:18px;color:var(--mut);font-size:13px;line-height:1.5}
+dialog.help li{margin-bottom:4px}
+dialog.help b{color:var(--txt)}
+dialog.help button{width:100%;margin-top:14px}
 .seg{display:inline-flex;background:#0f1419;border:1px solid var(--line);border-radius:10px;padding:3px}
 .seg input{display:none}
 .seg label{padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--mut);font-size:14px;flex:none}
@@ -67,6 +76,8 @@ ol.wiz b,ol.wiz code{color:var(--txt)}
 .lnk{display:inline-block;margin:4px 6px 0 0;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#212c3a;color:var(--acc);text-decoration:none;font-size:13px}
 .txt{width:100%;background:#0f1419;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;margin-top:6px}
 .chats button{margin:4px 6px 0 0;padding:6px 12px}
+.chats button.sel{background:var(--acc);border-color:var(--acc);color:#fff}
+ol.wiz small{display:block;color:var(--mut);font-size:12px}
 .note{background:#f5a62322;border:1px solid var(--warn);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:13px;margin-top:10px}
 .row select{background:#0f1419;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;max-width:100%;min-width:0}
 .tabs{display:flex;gap:6px;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0 10px}
@@ -176,13 +187,13 @@ button.primary{position:sticky;bottom:10px;z-index:5;box-shadow:0 4px 14px #0009
 
 <div class="tab" id="tab-inputs">
 <section class="card">
-  <h2>Fotocellule</h2>
+  <h2>Fotocellule<button type="button" class="info" title="Cosa fanno le opzioni" onclick="photoHelp.showModal()">i</button></h2>
   <h3 class="sub">Fotocellula 1</h3>
-  <div class="row"><label>In chiusura<small>Inverti = riapre subito; A fascio libero = si ferma e riapre quando il fascio si libera</small></label><span class="seg" id="photo1_closing"></span></div>
-  <div class="row"><label>In apertura<small>Pausa = si ferma e riprende ad aprire quando il fascio si libera</small></label><span class="seg" id="photo1_opening"></span></div>
+  <div class="row"><label>In chiusura</label><select id="photo1_closing"></select></div>
+  <div class="row"><label>In apertura</label><select id="photo1_opening"></select></div>
   <h3 class="sub">Fotocellula 2</h3>
-  <div class="row"><label>In chiusura</label><span class="seg" id="photo2_closing"></span></div>
-  <div class="row"><label>In apertura</label><span class="seg" id="photo2_opening"></span></div>
+  <div class="row"><label>In chiusura</label><select id="photo2_closing"></select></div>
+  <div class="row"><label>In apertura</label><select id="photo2_opening"></select></div>
 </section>
 
 <section class="card">
@@ -223,11 +234,22 @@ button.primary{position:sticky;bottom:10px;z-index:5;box-shadow:0 4px 14px #0009
   <ol class="wiz">
     <li><b>Crea il bot.</b> Apri BotFather, scrivi <code>/newbot</code>, scegli nome e username.<br><a class="lnk" href="https://t.me/BotFather" target="_blank" rel="noopener">Apri BotFather</a></li>
     <li><b>Incolla il token</b> che ti risponde BotFather.<input class="txt" type="password" id="tg_token" autocomplete="off" placeholder="123456:ABC-DEF…"><small id="tgSet" class="hide" style="color:var(--ok)">Token già salvato: lascia vuoto per mantenerlo</small></li>
-    <li><b>Scegli dove scrive.</b> In chat privata: apri il bot e premi Avvia. In un gruppo: aggiungi il bot al gruppo e scrivi <code>/stato</code>.<br><a class="lnk hide" id="tgOpen" target="_blank" rel="noopener">Apri il bot</a></li>
-    <li><b>Rileva la chat.</b> Serve internet sul telefono (dati mobili).<br><button type="button" class="lnk" onclick="tgDetect()">Rileva chat</button><a class="lnk hide" id="tgUpd" target="_blank" rel="noopener">Apri getUpdates</a>
-      <div class="chats" id="tgChats"></div></li>
-    <li><b>Chat ID</b> (nei gruppi è negativo)<input class="txt" type="text" inputmode="numeric" name="tg_chat_id" placeholder="es. 123456789 o -1001234567890"></li>
+    <li><b>Premi “Cerca chat”.</b> ESPGate resta in ascolto per 3 minuti (deve essere collegato al Wi-Fi di casa).<br><button type="button" class="lnk" id="tgFindBtn" onclick="tgFind()">Cerca chat</button></li>
+    <li><b>Su Telegram, scrivi dalla chat che userai per il cancello:</b>
+      <ul style="margin:4px 0 0 16px;padding:0">
+        <li><b>Chat privata:</b> apri il bot, premi <b>Avvia</b> (o scrivi <code>/stato</code>).</li>
+        <li><b>Gruppo</b> (es. famiglia): aggiungi il bot al gruppo, poi scrivi <code>/stato</code> <u>nel gruppo</u>.</li>
+      </ul>
+      <a class="lnk hide" id="tgOpen" target="_blank" rel="noopener">Apri il bot</a>
+      <small>Il bot risponde “ESPGate ha trovato questa chat”.</small></li>
+    <li><b>Torna qui e tocca la chat trovata</b>, poi premi <b>Salva configurazione</b>.
+      <div id="tgFindSt" class="hide" style="margin-top:4px"></div>
+      <div class="chats" id="tgChats"></div>
+      <small id="tgSel"></small></li>
   </ol>
+  <details style="color:var(--mut);font-size:13px"><summary>Inserisci il Chat ID a mano</summary>
+    <input class="txt" type="text" inputmode="numeric" name="tg_chat_id" placeholder="es. 123456789 (gruppi: -1001234567890)">
+  </details>
   <h3 class="sub">Notifiche</h3>
   <div class="row"><label>Timeout di corsa<small>Il cancello si ferma senza raggiungere il finecorsa</small></label><span class="sw"><input type="checkbox" id="n_timeout"><i onclick="n_timeout.click()"></i></span></div>
   <div class="row"><label>Fotocellula intervenuta<small>Il cancello si ferma o inverte</small></label><span class="sw"><input type="checkbox" id="n_photo"><i onclick="n_photo.click()"></i></span></div>
@@ -236,6 +258,7 @@ button.primary{position:sticky;bottom:10px;z-index:5;box-shadow:0 4px 14px #0009
   <div class="row"><label>Cambio di stato<small>Cancello aperto, chiuso o aperto pedonale</small></label><span class="sw"><input type="checkbox" id="n_state"><i onclick="n_state.click()"></i></span></div>
   <div class="note">Solo la chat indicata può comandare il cancello. Il token resta sul dispositivo e non viene mai rimandato alla pagina.</div>
   </div>
+  <div class="row" id="tgResetRow"><label>Reset Telegram<small>Cancella token e chat: ESPGate smette di ascoltare il bot</small></label><button type="button" onclick="tgReset()">Reset</button></div>
 </section>
 
 </div>
@@ -245,11 +268,23 @@ button.primary{position:sticky;bottom:10px;z-index:5;box-shadow:0 4px 14px #0009
 
 <div id="msg"></div>
 
+<dialog class="help" id="photoHelp">
+  <h3>Mentre il cancello chiude</h3><ul id="helpClosing"></ul>
+  <h3>Mentre il cancello apre</h3><ul id="helpOpening"></ul>
+  <form method="dialog"><button>Chiudi</button></form>
+</dialog>
+
 <script>
 const $=s=>document.querySelector(s);
 // "wait" stops and opens once the beam is clear: "reverse when clear" while closing, "pause and resume" while opening.
-const PHOTO_CLOSING=[["ignore","Disabilitata"],["block","Blocca"],["reverse","Inverti"],["wait","Inverti a fascio libero"]];
-const PHOTO_OPENING=[["ignore","Disabilitata"],["block","Blocca"],["wait","Pausa e ripresa"]];
+// [value, label, description shown under the dropdown]
+const PHOTO_CLOSING=[["ignore","Disabilitata","la fotocellula viene ignorata mentre il cancello chiude. Da usare solo se non è collegata."],
+  ["block","Blocca","se il fascio viene interrotto il cancello si ferma e resta fermo finché non dai un nuovo comando (o finché non scatta la chiusura automatica, se impostata su “Sempre”)."],
+  ["reverse","Inverti","se il fascio viene interrotto il cancello si ferma e riapre subito del tutto."],
+  ["wait","Inverti a fascio libero","se il fascio viene interrotto il cancello si ferma, aspetta che il passaggio sia libero e poi riapre del tutto."]];
+const PHOTO_OPENING=[["ignore","Disabilitata","la fotocellula viene ignorata mentre il cancello apre. Da usare solo se non è collegata."],
+  ["block","Blocca","se il fascio viene interrotto il cancello si ferma e resta fermo finché non dai un nuovo comando (o finché non scatta la chiusura automatica, se impostata su “Sempre”)."],
+  ["wait","Pausa e ripresa","se il fascio viene interrotto il cancello si ferma, aspetta che il passaggio sia libero e poi riprende ad aprire."]];
 const DEF={leaves:1,limit_mode:"none",open2_s:25,close2_s:25,limit_map:"l1_open",dir_map:"dir2_opens",delay_open:3,delay_close:2,photo1_closing:"reverse",photo1_opening:"block",photo2_closing:"reverse",photo2_opening:"block",
   b1_action:"toggle",b2_action:"close",rf1_action:"toggle",rf2_action:"open",rf3_action:"close",rf4_action:"disabled",rf_lockout_s:1,telegram_on:false,telegram_token_set:false,telegram_chat_id:"",pedestrian_s:6,pedestrian_close_s:30,
   open_s:25,close_s:25,margin_s:3,preflash_s:3,blink_ms:500,auto_close_s:0,auto_close_scope:"open_only",aux_mode:"manual",aux_hold_s:120,aux_pulse_s:1,notify_timeout:true,notify_photo:false,notify_not_closed:true,notify_state:false,not_closed_alert_min:10};
@@ -283,26 +318,46 @@ function showWifi(w){
 function tgUI(){
   $("#tgBody").classList.toggle("hide",!$("#tg_on").checked);
   const t=$("#tg_token").value.trim(),ok=/^\d+:[\w-]{20,}$/.test(t);
-  const o=$("#tgOpen"),u=$("#tgUpd");
-  o.classList.toggle("hide",!ok);u.classList.toggle("hide",!ok);
-  if(ok){u.href=`https://api.telegram.org/bot${t}/getUpdates`;
-    fetch(`https://api.telegram.org/bot${t}/getMe`).then(r=>r.json()).then(j=>{if(j.ok){o.href="https://t.me/"+j.result.username;o.textContent="Apri @"+j.result.username}}).catch(()=>{})}
+  const o=$("#tgOpen");
+  o.classList.toggle("hide",!ok);
+  if(ok){fetch(`https://api.telegram.org/bot${t}/getMe`).then(r=>r.json()).then(j=>{if(j.ok){o.href="https://t.me/"+j.result.username;o.textContent="Apri @"+j.result.username}}).catch(()=>{})}
 }
-async function tgDetect(){
-  const t=$("#tg_token").value.trim(),box=$("#tgChats");
-  if(!t){toast("Incolla prima il token");return}
-  box.textContent="Cerco…";
-  try{
-    const j=await (await fetch(`https://api.telegram.org/bot${t}/getUpdates`)).json();
-    if(!j.ok)throw new Error(j.description||"token non valido");
-    const seen={};
-    for(const u of j.result){const c=(u.message||u.my_chat_member||{}).chat;if(c)seen[c.id]=c.title||[c.first_name,c.last_name].filter(Boolean).join(" ")||c.username||c.id}
-    const ids=Object.keys(seen);
-    if(!ids.length){box.textContent="Nessun messaggio trovato: scrivi /stato al bot (o nel gruppo) e riprova.";return}
-    box.innerHTML=ids.map(id=>`<button type="button" onclick="document.querySelector('[name=tg_chat_id]').value='${id}'">${seen[id]} (${id})</button>`).join("");
-  }catch(x){box.textContent="Errore: "+x.message+" (il telefono ha internet?)"}
+let tgTimer=null;
+function tgChatName(){const v=document.querySelector("[name=tg_chat_id]").value.trim();
+  $("#tgSel").innerHTML=v?`Chat selezionata: <b>${(tgSeen[v]||v)}</b>`:"Nessuna chat selezionata";
+  document.querySelectorAll("#tgChats button").forEach(b=>b.classList.toggle("sel",b.dataset.id==v))}
+let tgSeen={};
+function tgPick(id){document.querySelector("[name=tg_chat_id]").value=id;tgChatName();toast("Ora premi Salva configurazione")}
+async function tgFind(){
+  if(demo){toast("Demo: ricerca non disponibile");return}
+  const t=$("#tg_token").value.trim(),st=$("#tgFindSt");
+  if(!t&&$("#tgSet").classList.contains("hide")){toast("Incolla prima il token");$("#tg_token").focus();return}
+  try{const r=await fetch("/api/tg/find?"+new URLSearchParams({tg_token:t}),{method:"POST"});if(!r.ok)throw new Error(await r.text())}
+  catch(x){toast("Errore: "+x.message);return}
+  $("#tg_token").value="";$("#tgSet").classList.remove("hide");tgUI();
+  st.classList.remove("hide");st.textContent="In ascolto…";$("#tgChats").innerHTML="";
+  clearInterval(tgTimer);tgTimer=setInterval(tgPoll,2000);setTimeout(tgPoll,800);
 }
-$("#tg_on").onchange=tgUI;$("#tg_token").oninput=tgUI;
+async function tgPoll(){
+  let j;try{j=await (await fetch("/api/tg/chats")).json()}catch(x){return}
+  const st=$("#tgFindSt"),m=Math.floor(j.left_s/60),sec=String(j.left_s%60).padStart(2,"0");
+  for(const c of j.chats)tgSeen[c.id]=c.name;
+  $("#tgChats").innerHTML=j.chats.map(c=>`<button type="button" data-id="${c.id}" onclick="tgPick('${c.id}')">${c.name.replace(/[<>&"']/g,"")} <small>(${c.id})</small></button>`).join("");
+  if(j.left_s>0)st.innerHTML=j.error?`<span style="color:var(--err)">${j.error}</span>`:`In ascolto… ${m}:${sec} — scrivi ora dalla chat o dal gruppo`;
+  else{clearInterval(tgTimer);st.textContent=j.chats.length?"Ricerca terminata.":"Nessuna chat trovata. Premi di nuovo “Cerca chat” e scrivi /stato dalla chat."}
+  if(j.chats.length==1&&!document.querySelector("[name=tg_chat_id]").value)tgPick(j.chats[0].id);
+  tgChatName();
+}
+async function tgReset(){
+  if(!confirm("Cancellare token e chat del bot Telegram? ESPGate smetterà di ascoltarlo."))return;
+  if(demo){toast("Demo: non salvato");return}
+  try{const r=await fetch("/api/tg/reset",{method:"POST"});if(!r.ok)throw new Error(await r.text())}
+  catch(x){toast("Errore: "+x.message);return}
+  clearInterval(tgTimer);$("#tgFindSt").classList.add("hide");$("#tgChats").innerHTML="";
+  $("#tg_on").checked=false;$("#tg_token").value="";document.querySelector("[name=tg_chat_id]").value="";
+  $("#tgSet").classList.add("hide");tgUI();tgChatName();toast("Telegram azzerato ✓");
+}
+$("#tg_on").onchange=tgUI;$("#tg_token").oninput=tgUI;document.querySelector("[name=tg_chat_id]").oninput=tgChatName;
 const STATE={unknown:"Sconosciuto",closed:"Chiuso",open:"Aperto",opening:"In apertura",closing:"In chiusura",stopped:"Fermo",pedestrian:"Aperto pedonale"};
 let demo=false,cfg={...DEF};
 
@@ -310,6 +365,14 @@ function seg(id,opts,val,onchange){
   $("#"+id).innerHTML=opts.map(([v,t])=>`<input type="radio" name="${id}" id="${id}_${v}" value="${v}" ${v==val?"checked":""}><label for="${id}_${v}">${t}</label>`).join("");
   $("#"+id).onchange=()=>onchange&&onchange();
 }
+function photoSel(id,opts,val){
+  const e=$("#"+id);
+  e.innerHTML=opts.map(([v,t])=>`<option value="${v}">${t}</option>`).join("");
+  e.value=val;if(e.selectedIndex<0)e.selectedIndex=0;
+}
+const helpList=o=>o.map(([,t,x])=>`<li><b>${t}</b>: ${x}</li>`).join("");
+$("#helpClosing").innerHTML=helpList(PHOTO_CLOSING);$("#helpOpening").innerHTML=helpList(PHOTO_OPENING);
+$("#photoHelp").onclick=e=>{if(e.target.id=="photoHelp")e.target.close()};  // tap outside closes
 function toast(t){const m=$("#msg");m.textContent=t;m.classList.add("show");setTimeout(()=>m.classList.remove("show"),2200)}
 // Effective limit use: 1 leaf always has an open and a close limit.
 const limitMode=()=>getSeg("leaves")=="2"?$("#limit_mode").value:"shared";
@@ -366,7 +429,7 @@ function fill(c){
   $("#acts").innerHTML=INPUTS.map(([k,t])=>`<div class="row"><label>${t}</label><select name="${k}_action">${ACTS.map(([v,n])=>`<option value="${v}">${n}</option>`).join("")}</select></div>`).join("");
   for(const [k] of INPUTS){const e=document.querySelector(`[name=${k}_action]`);e.value=c[k+"_action"]}
   // "reverse" while opening acts as "block" in the firmware: show it as such.
-  for(const k of PHOTO_KEYS){const op=k.endsWith("opening");seg(k,op?PHOTO_OPENING:PHOTO_CLOSING,op&&c[k]=="reverse"?"block":c[k])}
+  for(const k of PHOTO_KEYS){const op=k.endsWith("opening");photoSel(k,op?PHOTO_OPENING:PHOTO_CLOSING,op&&c[k]=="reverse"?"block":c[k])}
   for(const k of ["pedestrian_s","pedestrian_close_s","rf_lockout_s","aux_hold_s","aux_pulse_s","delay_open","delay_close","open_s","close_s","open2_s","close2_s","margin_s","preflash_s","blink_ms"])
     document.querySelector(`[name=${k}]`).value=c[k];
   $("#ac_on").checked=c.auto_close_s>0;
@@ -381,12 +444,12 @@ function fill(c){
   document.querySelector("[name=not_closed_alert_min]").value=c.not_closed_alert_min||10;
   document.querySelector("[name=tg_chat_id]").value=c.telegram_chat_id||"";
   $("#tgSet").classList.toggle("hide",!c.telegram_token_set);
-  tgUI();
+  tgUI();tgChatName();
   leavesUI();actsUI();auxUI();acUI();
 }
 function collect(){
   const f=k=>parseFloat(document.querySelector(`[name=${k}]`).value)||0;
-  const photo=Object.fromEntries(PHOTO_KEYS.map(k=>[k,getSeg(k)]));
+  const photo=Object.fromEntries(PHOTO_KEYS.map(k=>[k,$("#"+k).value]));
   return {leaves:+getSeg("leaves"),limit_map:document.querySelector("[name=limit_map]").value,dir_map:document.querySelector("[name=dir_map]").value,...photo,
     limit_mode:$("#limit_mode").value,delay_open:f("delay_open"),delay_close:f("delay_close"),
     open_s:f("open_s"),close_s:f("close_s"),open2_s:f("open2_s"),close2_s:f("close2_s"),

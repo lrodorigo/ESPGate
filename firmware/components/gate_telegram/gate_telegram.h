@@ -1,7 +1,9 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
+#include "esphome/components/json/json_util.h"
 #include "esphome/core/automation.h"
 #include "esphome/core/component.h"
 #include "esphome/core/preferences.h"
@@ -36,12 +38,29 @@ class GateTelegram : public Component {
   bool has_token() const { return !this->token_.empty(); }
   const std::string &chat_id() const { return this->chat_id_; }
 
+  // Forgets token and chat and stops polling Telegram.
+  void reset();
+
+  // Chat discovery: polls getUpdates for DISCOVERY_MS even without a chat (or with the bot disabled) and lists the
+  // chats that wrote to the bot. A non-empty token replaces (and saves) the stored one.
+  static constexpr uint32_t DISCOVERY_MS = 180000;
+  struct Chat {
+    int64_t id;
+    char name[48];
+  };
+  void start_discovery(const std::string &token);
+  // Snapshot for the UI: seconds left (0 = not searching), last error (empty if none), chats seen.
+  uint32_t discovery(std::vector<Chat> &chats, std::string &error);
+
  protected:
   static void task_main_(void *arg);
   void run_();
-  bool http_(const std::string &method, const std::string &url, const std::string &body, std::string &out);
-  void poll_();
-  void post_message_(const char *text);
+  int http_(const std::string &method, const std::string &url, const std::string &body, std::string &out);
+  void poll_(bool active);
+  void post_message_(const char *text) { this->post_message_(this->t_chat_.c_str(), text); }
+  void post_message_(const char *chat, const char *text);
+  bool remember_chat_(JsonObject chat);
+  bool discovering_() const;
 
   struct Saved {
     bool enabled;
@@ -59,6 +78,9 @@ class GateTelegram : public Component {
   bool verify_ssl_{true};
   int64_t offset_{0};
   bool announced_{false};
+  uint32_t discover_until_{0};  // millis(); guarded by lock_, like chats_ and error_
+  std::vector<Chat> chats_;
+  std::string error_;
   std::vector<Trigger<std::string> *> triggers_;
   QueueHandle_t rx_{nullptr};  // task -> loop: command words
   QueueHandle_t tx_{nullptr};  // loop/others -> task: texts to send

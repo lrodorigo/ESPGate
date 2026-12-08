@@ -279,7 +279,7 @@ curl -X POST 'http://IP/api/cmd?c=open'
 - `switch` "AUX": agisce solo con la funzione AUX "Manuale" e 1 anta; altrimenti ignora il comando e rimanda lo stato reale.
 - La Diagnostica della UI con 2 ante mostra "Neutro motore 1/2" al posto di "Neutro motore" e "AUX", e con finecorsa "Uno per anta" chiama gli ingressi "Fine corsa anta 1/2".
 
-**Telegram:** si abilita dalla UI (scheda Rete) con la procedura guidata: crea il bot con BotFather, incolla il token, rileva la chat. Solo la chat indicata può comandare. Il bot usa un task dedicato e non blocca ESPHome; i comandi sono mappati nel blocco `on_command` di `espgate.yaml`.
+**Telegram:** si abilita dalla UI (scheda Rete) con la procedura guidata: crea il bot con BotFather, incolla il token, premi "Cerca chat" e scrivi `/stato` dalla chat privata o dal gruppo da usare: ESPGate (collegato al Wi-Fi di casa) resta in ascolto 3 minuti, elenca le chat che hanno scritto e risponde in ognuna; si tocca quella giusta e si salva. "Reset" cancella token e chat e il bot smette di interrogare Telegram. Solo la chat indicata può comandare. Il bot usa un task dedicato e non blocca ESPHome; i comandi sono mappati nel blocco `on_command` di `espgate.yaml`.
 
 Comandi:
 

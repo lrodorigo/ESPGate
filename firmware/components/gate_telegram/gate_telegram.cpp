@@ -1,12 +1,15 @@
 #include "gate_telegram.h"
 
+#include <algorithm>
 #include <cctype>
+#include <cstring>
 #include <cinttypes>
 #include <string_view>
 
 #include "esphome/components/json/json_util.h"
 #include "esphome/components/network/util.h"
 #include "esphome/core/application.h"
+#include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
 #include <esp_crt_bundle.h>
@@ -50,6 +53,48 @@ void GateTelegram::configure(bool enabled, const std::string &token, const std::
   this->save_();
 }
 
+void GateTelegram::reset() {
+  xSemaphoreTake(this->lock_, portMAX_DELAY);
+  this->enabled_ = false;
+  this->token_.clear();
+  this->chat_id_.clear();
+  this->discover_until_ = 0;
+  this->chats_.clear();
+  this->error_.clear();
+  this->settings_changed_ = true;
+  xSemaphoreGive(this->lock_);
+  this->save_();
+  ESP_LOGI(TAG, "settings reset");
+}
+
+void GateTelegram::start_discovery(const std::string &token) {
+  xSemaphoreTake(this->lock_, portMAX_DELAY);
+  const bool new_token = !token.empty() && token != this->token_;
+  if (new_token) {
+    this->token_ = token;
+    this->settings_changed_ = true;
+  }
+  this->discover_until_ = (millis() + DISCOVERY_MS) | 1;  // never 0, which means "off"
+  this->chats_.clear();
+  this->error_ = this->token_.empty() ? "Manca il token del bot" : "";
+  xSemaphoreGive(this->lock_);
+  if (new_token) this->save_();
+  ESP_LOGI(TAG, "chat discovery started");
+}
+
+bool GateTelegram::discovering_() const {
+  return this->discover_until_ != 0 && static_cast<int32_t>(this->discover_until_ - millis()) > 0;
+}
+
+uint32_t GateTelegram::discovery(std::vector<Chat> &chats, std::string &error) {
+  xSemaphoreTake(this->lock_, portMAX_DELAY);
+  const uint32_t left = this->discovering_() ? (this->discover_until_ - millis()) / 1000 + 1 : 0;
+  chats = this->chats_;
+  error = this->error_;
+  xSemaphoreGive(this->lock_);
+  return left;
+}
+
 void GateTelegram::save_() {
   Saved s{};
   s.enabled = this->enabled_;
@@ -79,9 +124,9 @@ void GateTelegram::task_main_(void *arg) { static_cast<GateTelegram *>(arg)->run
 void GateTelegram::run_() {
   char msg[MSG_LEN];
   for (;;) {
-    bool on;
     xSemaphoreTake(this->lock_, portMAX_DELAY);
-    on = this->enabled_ && !this->token_.empty() && !this->chat_id_.empty();
+    const bool active = this->enabled_ && !this->token_.empty() && !this->chat_id_.empty();
+    const bool discover = !this->token_.empty() && this->discovering_();
     if (this->settings_changed_) {
       this->settings_changed_ = false;
       this->announced_ = false;
@@ -90,11 +135,20 @@ void GateTelegram::run_() {
     this->t_token_ = this->token_;
     this->t_chat_ = this->chat_id_;
     xSemaphoreGive(this->lock_);
-    if (!on || !network::is_connected()) {
+    if (!active) {
+      while (xQueueReceive(this->tx_, msg, 0) == pdTRUE) {
+      }  // nowhere to send them
+    }
+    if (discover && !network::is_connected()) {
+      xSemaphoreTake(this->lock_, portMAX_DELAY);
+      this->error_ = "ESPGate non è collegato al Wi-Fi di casa";
+      xSemaphoreGive(this->lock_);
+    }
+    if ((!active && !discover) || !network::is_connected()) {
       vTaskDelay(pdMS_TO_TICKS(2000));
       continue;
     }
-    if (!this->announced_) {
+    if (active && !this->announced_) {
       this->announced_ = true;
       char ip[network::IP_ADDRESS_BUFFER_SIZE] = "?";
       const auto addrs = network::get_ip_addresses();
@@ -104,7 +158,7 @@ void GateTelegram::run_() {
       this->post_message_(text);
     }
     while (xQueueReceive(this->tx_, msg, 0) == pdTRUE) this->post_message_(msg);
-    this->poll_();
+    this->poll_(active);
   }
 }
 
@@ -114,7 +168,7 @@ static esp_err_t on_http_event(esp_http_client_event_t *e) {
   return ESP_OK;
 }
 
-bool GateTelegram::http_(const std::string &method, const std::string &url, const std::string &body,
+int GateTelegram::http_(const std::string &method, const std::string &url, const std::string &body,
                          std::string &out) {
   esp_http_client_config_t cfg = {};
   cfg.url = url.c_str();
@@ -124,7 +178,7 @@ bool GateTelegram::http_(const std::string &method, const std::string &url, cons
   if (this->verify_ssl_) cfg.crt_bundle_attach = esp_crt_bundle_attach;
   else cfg.skip_cert_common_name_check = true;
   esp_http_client_handle_t c = esp_http_client_init(&cfg);
-  if (c == nullptr) return false;
+  if (c == nullptr) return -1;
   if (method == "POST") {
     esp_http_client_set_method(c, HTTP_METHOD_POST);
     esp_http_client_set_header(c, "Content-Type", "application/json");
@@ -135,14 +189,14 @@ bool GateTelegram::http_(const std::string &method, const std::string &url, cons
   esp_http_client_cleanup(c);
   if (err != ESP_OK || status != 200) {
     ESP_LOGW(TAG, "HTTP %s failed: %s, status %d", method.c_str(), esp_err_to_name(err), status);
-    return false;
+    return err != ESP_OK ? -1 : status;
   }
-  return true;
+  return status;
 }
 
-void GateTelegram::post_message_(const char *text) {
+void GateTelegram::post_message_(const char *chat, const char *text) {
   const std::string payload = json::build_json([&](JsonObject root) {
-    root["chat_id"] = this->t_chat_;
+    root["chat_id"] = chat;
     root["text"] = text;
   }).c_str();
   std::string out;
@@ -160,20 +214,68 @@ static std::string command_word(std::string_view text) {
   return w;
 }
 
-void GateTelegram::poll_() {
+// Adds or renames a chat in the discovery list. Returns true if it was not listed yet.
+bool GateTelegram::remember_chat_(JsonObject chat) {
+  if (chat.isNull()) return false;
+  Chat c{};
+  c.id = chat["id"].as<int64_t>();
+  const char *title = chat["title"] | "", *first = chat["first_name"] | "", *last = chat["last_name"] | "",
+             *user = chat["username"] | "";
+  if (*title) snprintf(c.name, sizeof(c.name), "%s", title);
+  else if (*first) snprintf(c.name, sizeof(c.name), "%s%s%s", first, *last ? " " : "", last);
+  else if (*user) snprintf(c.name, sizeof(c.name), "@%s", user);
+  else snprintf(c.name, sizeof(c.name), "%" PRId64, c.id);
+  bool added = false;
+  xSemaphoreTake(this->lock_, portMAX_DELAY);
+  auto it = std::find_if(this->chats_.begin(), this->chats_.end(), [&](const Chat &x) { return x.id == c.id; });
+  if (it != this->chats_.end()) *it = c;
+  else if (this->chats_.size() < 8) {
+    this->chats_.push_back(c);
+    added = true;
+  }
+  xSemaphoreGive(this->lock_);
+  return added;
+}
+
+void GateTelegram::poll_(bool active) {
   char url[160];
   // Short long-poll: keeps outgoing messages responsive.
   snprintf(url, sizeof(url), "/getUpdates?timeout=4&offset=%" PRId64, this->offset_);
   std::string out;
-  if (!this->http_("GET", "https://api.telegram.org/bot" + this->t_token_ + url, "", out)) {
+  const int status = this->http_("GET", "https://api.telegram.org/bot" + this->t_token_ + url, "", out);
+  {
+    const char *e = status == 200                   ? ""
+                    : status == 401 || status == 404 ? "Token non valido: ricopialo da BotFather"
+                    : status == 409 ? "Il bot è già usato da un altro programma o ha un webhook"
+                                    : "Telegram non raggiungibile: il Wi-Fi di casa ha internet?";
+    xSemaphoreTake(this->lock_, portMAX_DELAY);
+    this->error_ = e;
+    xSemaphoreGive(this->lock_);
+  }
+  if (status != 200) {
     vTaskDelay(pdMS_TO_TICKS(5000));
     return;
   }
-  json::parse_json(out, [this](JsonObject root) -> bool {
+  xSemaphoreTake(this->lock_, portMAX_DELAY);
+  const bool discover = this->discovering_();
+  xSemaphoreGive(this->lock_);
+  std::vector<int64_t> found;  // new chats, greeted after parsing
+  json::parse_json(out, [&](JsonObject root) -> bool {
     for (JsonObject upd : root["result"].as<JsonArray>()) {
       this->offset_ = upd["update_id"].as<int64_t>() + 1;
       JsonObject m = upd["message"];
-      if (m.isNull()) continue;
+      if (discover) {
+        JsonObject chat;
+        for (const char *k : {"message", "edited_message", "channel_post", "my_chat_member"}) {
+          chat = upd[k]["chat"].as<JsonObject>();
+          if (!chat.isNull()) break;
+        }
+        // A bot removed from a group cannot write there.
+        const char *st = upd["my_chat_member"]["new_chat_member"]["status"] | "";
+        if (this->remember_chat_(chat) && strcmp(st, "left") != 0 && strcmp(st, "kicked") != 0)
+          found.push_back(chat["id"].as<int64_t>());
+      }
+      if (m.isNull() || !active) continue;
       char chat[24];
       snprintf(chat, sizeof(chat), "%" PRId64, m["chat"]["id"].as<int64_t>());
       if (this->t_chat_ != chat) {
@@ -188,6 +290,14 @@ void GateTelegram::poll_() {
     }
     return true;
   });
+  for (int64_t id : found) {
+    char chat[24];
+    snprintf(chat, sizeof(chat), "%" PRId64, id);
+    ESP_LOGI(TAG, "discovered chat %s", chat);
+    if (this->t_chat_ != chat)
+      this->post_message_(chat, "✅ ESPGate ha trovato questa chat. Torna alla pagina di configurazione, "
+                                "selezionala e premi Salva configurazione.");
+  }
 }
 
 }  // namespace esphome::gate_telegram
