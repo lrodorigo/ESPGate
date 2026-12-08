@@ -7,6 +7,12 @@
 #include <cmath>
 #include <string_view>
 
+#ifdef USE_WEBSERVER_AUTH
+#include <esp_http_server.h>
+#include <esp_netif.h>
+#include <lwip/sockets.h>
+#endif
+
 namespace esphome::gate_ui {
 
 static const char *const TAG = "gate_ui";
@@ -223,13 +229,39 @@ void GateUI::dump_config() { ESP_LOGCONFIG(TAG, "Gate UI: %u bytes (gzip), passw
 
 // Any GET gets the UI: OS connectivity probes (/generate_204, /hotspot-detect.html, /connecttest.txt, ...)
 // then see a non-"success" answer and flag the network as a captive portal.
+#ifdef USE_WEBSERVER_AUTH
+// True if the request reached us through the setup AP "ESPGate" (already protected by its Wi-Fi password).
+// There the page opens with no login, so the phone's captive portal window works.
+static bool via_setup_ap(AsyncWebServerRequest *request) {
+  if (!wifi::global_wifi_component->is_ap_active()) return false;
+  esp_netif_t *ap = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
+  esp_netif_ip_info_t info;
+  if (ap == nullptr || esp_netif_get_ip_info(ap, &info) != ESP_OK || info.ip.addr == 0) return false;
+  struct sockaddr_storage local {};
+  socklen_t len = sizeof(local);
+  const int fd = httpd_req_to_sockfd(static_cast<httpd_req_t *>(*request));
+  if (fd < 0 || getsockname(fd, reinterpret_cast<struct sockaddr *>(&local), &len) != 0) return false;
+  uint32_t addr = 0;  // our address on this connection, network byte order
+  if (local.ss_family == AF_INET) {
+    addr = reinterpret_cast<struct sockaddr_in *>(&local)->sin_addr.s_addr;
+  }
+#if LWIP_IPV6
+  else if (local.ss_family == AF_INET6) {  // IPv4-mapped (::ffff:a.b.c.d)
+    addr = reinterpret_cast<struct sockaddr_in6 *>(&local)->sin6_addr.un.u32_addr[3];
+  }
+#endif
+  return addr == info.ip.addr;
+}
+#endif
+
 bool GateUI::canHandle(AsyncWebServerRequest *request) const {
   return request->method() == HTTP_GET || request->method() == HTTP_POST;
 }
 
 void GateUI::handleRequest(AsyncWebServerRequest *request) {
 #ifdef USE_WEBSERVER_AUTH
-  if (!this->password_.empty() && !request->authenticate("admin", this->password_.c_str())) {
+  if (!this->password_.empty() && !via_setup_ap(request) &&
+      !request->authenticate("admin", this->password_.c_str())) {
     request->requestAuthentication("ESPGate");
     return;
   }
@@ -350,14 +382,35 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
       });
       request->send(200, "application/json", body.c_str());
     }
-  } else if (url == "/api/net" && request->method() == HTTP_POST) {
-    // Form values travel in the query string (this web server only exposes those). Never logged.
-    const std::string ssid = request->arg("ssid");
-    if (!ssid.empty()) {
-      const std::string psk = request->arg("psk");
-      // Deferred: NVS writes belong to the main loop, not the HTTP thread.
-      this->defer([ssid, psk]() { wifi::global_wifi_component->save_wifi_sta(ssid, psk); });
+  } else if (url == "/api/wifi" && request->method() == HTTP_POST) {
+    // Home Wi-Fi, saved on its own so the page can confirm it. Values in the query string, never logged.
+    const std::string ssid = request->arg("ssid"), psk = request->arg("psk");
+    if (ssid.empty() || ssid.size() > 32) {
+      request->send(400, "text/plain", "Nome della rete: da 1 a 32 caratteri");
+      return;
     }
+    if (!psk.empty() && (psk.size() < 8 || psk.size() > 64)) {
+      request->send(400, "text/plain", "Password: da 8 a 64 caratteri (vuota per una rete aperta)");
+      return;
+    }
+#ifdef USE_GATE_CONTROLLER
+    if (!this->controller_->idle()) {
+      request->send(409, "text/plain", "Cancello in movimento: riprova a cancello fermo");
+      return;
+    }
+#endif
+    // Already on a network: ESPHome would keep it until the next reconnect, so reboot to use the new one.
+    // From the setup AP the new network is tried at once, and the AP stays up until it connects.
+    const bool reboot = wifi::global_wifi_component->is_connected();
+    // Deferred: NVS writes belong to the main loop, not the HTTP thread.
+    this->defer([this, ssid, psk, reboot]() {
+      wifi::global_wifi_component->save_wifi_sta(ssid, psk);
+      ESP_LOGI(TAG, "home Wi-Fi saved%s", reboot ? ", rebooting" : "");
+      if (reboot) this->set_timeout(1500, []() { App.safe_reboot(); });  // let the answer reach the page
+    });
+    request->send(200, "application/json", reboot ? R"({"mode":"reboot"})" : R"({"mode":"connecting"})");
+  } else if (url == "/api/net" && request->method() == HTTP_POST) {
+    // Telegram settings. Form values travel in the query string (this web server only exposes those).
     if (this->telegram_ != nullptr && request->hasArg("tg_on")) {
       const bool on = request->arg("tg_on") == "1";
       const std::string token = request->arg("tg_token"), chat = request->arg("tg_chat");

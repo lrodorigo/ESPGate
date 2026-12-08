@@ -61,7 +61,14 @@ output:
     id: status_led  # green STATUS LED, pattern set by the interval below
     pin: GPIO4
 
+# Set while the CONFIG button has been held long enough for a factory reset.
+globals:
+  - id: factory_resetting
+    type: bool
+    initial_value: "false"
+
 # STATUS LED, by priority:
+#   very fast blink (50/50 ms):               factory reset under way (CONFIG held 15 s)
 #   heartbeat (two short pulses every 1.2 s): gate moving, or paused by a photocell
 #   fast blink (100/100 ms):                  setup AP "ESPGate" active
 #   slow blink (500/500 ms):                  not connected to the home Wi-Fi
@@ -74,7 +81,9 @@ interval:
           const uint32_t t = millis();
           auto *wifi = wifi::global_wifi_component;
           bool on;
-          if (!id(gate).idle()) {
+          if (id(factory_resetting)) {
+            on = (t / 50) % 2 == 0;
+          } else if (!id(gate).idle()) {
             const uint32_t p = t % 1200;
             on = p < 100 || (p >= 200 && p < 300);
           } else if (wifi->is_ap_active()) {
@@ -138,6 +147,38 @@ binary_sensor:
     id: rf4
     name: "RF 4"
     pin: {number: GPIO41, inverted: true}
+
+  # On-board CONFIG button (SW3): hold 15 s with the gate still for a factory reset.
+  - platform: gpio
+    id: config_button
+    internal: true
+    pin: {number: GPIO13, mode: INPUT_PULLUP, inverted: true}
+    filters: [{delayed_on_off: 50ms}]
+    on_press:
+      - script.execute: factory_reset_hold
+    on_release:
+      - script.stop: factory_reset_hold
+
+# Factory reset: erases everything saved in NVS (home Wi-Fi, gate settings, Telegram) and reboots. With no
+# Wi-Fi saved the setup AP "ESPGate" comes up. The UI password, API key and AP password are in the firmware.
+button:
+  - platform: factory_reset
+    id: factory_reset_btn
+    internal: true
+
+script:
+  - id: factory_reset_hold
+    mode: restart
+    then:
+      - delay: 15s
+      - if:
+          condition:
+            lambda: return id(gate).idle();  # never while the motor is running
+          then:
+            - logger.log: {format: "CONFIG held 15 s: factory reset", level: WARN}
+            - globals.set: {id: factory_resetting, value: "true"}
+            - delay: 1s  # LED feedback before the reboot
+            - button.press: factory_reset_btn
 
 cover:
   - platform: gate_controller

@@ -121,7 +121,7 @@
   * `GPIO11` (`ESP_IN_LIMIT_2`, Active `LOW`): Limit switch 2 (`L2`).
   * `GPIO38` (`ESP_IN_BTN_1`, Active `LOW`): Push-button 1 (`B1`).
   * `GPIO39` (`ESP_IN_BTN_2`, Active `LOW`): Push-button 2 (`B2`).
-  * `GPIO13` (`SW3`, Active `LOW`): Onboard `CONFIG` button.
+  * `GPIO13` (`SW3`, Active `LOW`): Onboard `CONFIG` button. Hold for `15 s` (gate idle) for a factory reset: home Wi-Fi, settings and Telegram are erased and the `ESPGate` setup AP comes back.
 * 📡 **RF Receiver (`J9`, `4` independent channels, not in parallel with the buttons):**
   * `GPIO14` (`RF_CH1`), `GPIO21` (`RF_CH2`), `GPIO40` (`RF_CH3`), `GPIO41` (`RF_CH4`), each with a `10 kΩ` pull-up to `3.3V`.
 * 🔌 **Debug UART (`J4`):**
@@ -133,7 +133,7 @@
 ## 🚀 Quick Start (ESPHome)
 
 * **1. Flash:** Connect a `3.3V` USB-to-UART adapter to the `ESP` header (`+`, `-`, `RX`, `TX`), hold `FLASH`, and press `RESET`.
-* **2. Configure:** Fill `firmware/secrets.yaml` (`api_key`, `ap_password`, `ui_password`) and flash `firmware/espgate.yaml`. Join the `ESPGate` Wi-Fi AP, open the configuration page (user `admin`, password `ui_password`), enter the home Wi-Fi and set travel times, wiring and inputs. Details in [firmware/README.md](firmware/README.md).
+* **2. Configure:** Fill `firmware/secrets.yaml` (`api_key`, `ap_password`, `ui_password`) and flash `firmware/espgate.yaml`. Join the `ESPGate` Wi-Fi AP, open the configuration page (no login on the AP; from the home Wi-Fi: user `admin`, password `ui_password`), enter the home Wi-Fi (2.4 GHz, "Salva e collega": the page confirms the connection and shows the new IP; if it fails the AP comes back) and set travel times, wiring and inputs. Details in [firmware/README.md](firmware/README.md).
 * **3. Bench Test:** Verify limit switches (`L1`, `L2`) and photocells (`P1`, `P2`) via onboard diagnostic LEDs before connecting `230V AC` motor leads.
 
 ---

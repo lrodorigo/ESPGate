@@ -120,7 +120,7 @@
   * `GPIO11` (`ESP_IN_LIMIT_2`, attivo `LOW`): finecorsa 2 (`L2`).
   * `GPIO38` (`ESP_IN_BTN_1`, attivo `LOW`): pulsante 1 (`B1`).
   * `GPIO39` (`ESP_IN_BTN_2`, attivo `LOW`): pulsante 2 (`B2`).
-  * `GPIO13` (`SW3`, attivo `LOW`): pulsante `CONFIG` a bordo.
+  * `GPIO13` (`SW3`, attivo `LOW`): pulsante `CONFIG` a bordo. Tenuto premuto `15 s` (cancello fermo) fa il factory reset: cancella Wi-Fi di casa, impostazioni e Telegram e riaccende l'AP di configurazione `ESPGate`.
 * 📡 **Ricevitore RF (`J9`, `4` canali indipendenti, non in parallelo ai pulsanti):**
   * `GPIO14` (`RF_CH1`), `GPIO21` (`RF_CH2`), `GPIO40` (`RF_CH3`), `GPIO41` (`RF_CH4`), ciascuno con pull-up da `10 kΩ` a `3.3V`.
 * 🔌 **UART di debug (`J4`):**
@@ -132,7 +132,7 @@
 ## 🚀 Avvio rapido (ESPHome)
 
 * **1. Flash:** collega un adattatore USB-UART a `3.3V` all'header `ESP` (`+`, `-`, `RX`, `TX`), tieni premuto `FLASH` e premi `RESET`.
-* **2. Configura:** compila `firmware/secrets.yaml` (`api_key`, `ap_password`, `ui_password`) e flasha `firmware/espgate.yaml`. Collegati all'AP Wi-Fi `ESPGate`, apri la pagina di configurazione (utente `admin`, password `ui_password`), inserisci il Wi-Fi di casa e imposta tempi di corsa, cablaggio e ingressi. Dettagli in [firmware/README.md](firmware/README.md).
+* **2. Configura:** compila `firmware/secrets.yaml` (`api_key`, `ap_password`, `ui_password`) e flasha `firmware/espgate.yaml`. Collegati all'AP Wi-Fi `ESPGate`, apri la pagina di configurazione (sull'AP non chiede login; dal Wi-Fi di casa: utente `admin`, password `ui_password`), inserisci il Wi-Fi di casa (2,4 GHz, "Salva e collega": la pagina conferma il collegamento e mostra il nuovo IP; se non riesce l'AP torna) e imposta tempi di corsa, cablaggio e ingressi. Dettagli in [firmware/README.md](firmware/README.md).
 * **3. Test a banco:** verifica finecorsa (`L1`, `L2`) e fotocellule (`P1`, `P2`) tramite i LED diagnostici a bordo prima di collegare i cavi del motore a `230V AC`.
 
 ---

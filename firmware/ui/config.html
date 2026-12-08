@@ -78,6 +78,10 @@ ol.wiz b,ol.wiz code{color:var(--txt)}
 .lnk{display:inline-block;margin:4px 6px 0 0;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#212c3a;color:var(--acc);text-decoration:none;font-size:13px}
 .txt{width:100%;background:#0f1419;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;margin-top:6px}
 .chats button{margin:4px 6px 0 0;padding:6px 12px}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.wmsg{margin-top:10px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.5;border:1px solid var(--line);background:#0f1419}
+.wmsg.ok{border-color:var(--ok);background:#2ecc7118}.wmsg.err{border-color:var(--err);background:#ff5d5d18}
+.wmsg a{color:var(--acc)}
 .chats button.sel{background:var(--acc);border-color:var(--acc);color:#fff}
 ol.wiz small{display:block;color:var(--mut);font-size:12px}
 .note{background:#f5a62322;border:1px solid var(--warn);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:13px;margin-top:10px}
@@ -222,9 +226,10 @@ button.primary{position:sticky;bottom:10px;z-index:5;box-shadow:0 4px 14px #0009
   <div id="wifiForm" class="hide">
     <input class="txt" type="text" name="wifi_ssid" autocomplete="off" placeholder="Nome della rete">
     <input class="txt" type="password" name="wifi_psk" autocomplete="off" placeholder="Password (vuota = rete aperta)">
-    <div class="note">Serve a Telegram e a Home Assistant. Quando il Wi-Fi di casa è collegato l'AP "ESPGate" si spegne: usa l'indirizzo qui sopra. Se la rete non risponde, l'AP torna da solo.</div>
-    <button type="button" style="margin-top:8px" onclick="wifiEdit(false)">Annulla</button>
+    <div class="note">Serve a Telegram e a Home Assistant. Solo reti a 2,4 GHz. Quando ESPGate si collega l'AP "ESPGate" si spegne: il telefono va ricollegato al Wi-Fi di casa. Se poi la rete di casa non risponde per 90 s, l'AP torna da solo.</div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button type="button" style="flex:1" onclick="wifiEdit(false)">Annulla</button><button type="button" class="go" style="flex:2" onclick="wifiSave()">Salva e collega</button></div>
   </div>
+  <div id="wifiMsg" class="wmsg hide"></div>
 </section>
 
 <section class="card">
@@ -316,7 +321,38 @@ $("#wifiIco").onclick=e=>{e.preventDefault();showTab("net");$("#wifiCard").scrol
 function wifiEdit(on){
   $("#wifiForm").classList.toggle("hide",!on);$("#wifiInfo").classList.toggle("hide",on);
   const n=document.querySelector("[name=wifi_ssid]");
-  if(on){n.value="";document.querySelector("[name=wifi_psk]").value="";n.focus()}
+  if(on){n.value="";document.querySelector("[name=wifi_psk]").value="";n.focus();clearInterval(wifiTry);$("#wifiMsg").classList.add("hide")}
+}
+// Home Wi-Fi is saved on its own (not with "Salva configurazione") and the page follows the outcome.
+function wifiMsg(cls,html){const m=$("#wifiMsg");m.className="wmsg "+cls;m.innerHTML=html}
+let wifiTry=null;
+async function wifiSave(){
+  const ssid=document.querySelector("[name=wifi_ssid]").value.trim(),psk=document.querySelector("[name=wifi_psk]").value;
+  if(!ssid){toast("Scrivi il nome della rete");return}
+  if(psk&&psk.length<8){toast("La password Wi-Fi ha almeno 8 caratteri");return}
+  if(demo){toast("Demo: non salvato");return}
+  let j;
+  try{const r=await fetch("/api/wifi?"+new URLSearchParams({ssid,psk}),{method:"POST"});if(!r.ok)throw new Error(await r.text());j=await r.json()}
+  catch(x){wifiMsg("err","Non salvato: "+x.message);return}
+  wifiEdit(false);
+  const n=ssid.replace(/[<>&"']/g,""),host=(window.lastStatus&&lastStatus.wifi&&lastStatus.wifi.host)||"espgate";
+  const home=`Collega il telefono a “${n}” e apri <a href="http://${host}.local">http://${host}.local</a> (o l'indirizzo IP che trovi nel router).`;
+  const fail=`Se l'AP “ESPGate” ricompare (entro circa 2 minuti), il collegamento non è riuscito: ricollegati all'AP, apri la pagina e controlla nome e password.`;
+  if(j.mode=="reboot"){
+    wifiMsg("ok",`✅ <b>Salvato.</b> ESPGate si riavvia e si collega a “${n}”: tra circa 30 s. ${home}<br>${fail}`);return}
+  // From the setup AP: follow the attempt while the page can still reach the board.
+  const t0=Date.now();let lost=0;clearInterval(wifiTry);
+  wifiMsg("","⏳ <b>Salvato.</b> ESPGate prova a collegarsi a “"+n+"”…");
+  wifiTry=setInterval(async()=>{
+    let w=null;try{w=(await (await fetch("/api/status",{cache:"no-store"})).json()).wifi}catch(x){}
+    if(w&&w.connected&&w.ssid==ssid){clearInterval(wifiTry);
+      wifiMsg("ok",`✅ <b>Collegato a “${n}”</b>, indirizzo <a href="http://${w.ip}">${w.ip}</a>. L'AP “ESPGate” ora si spegne. Collega il telefono a “${n}” e apri <a href="http://${w.ip}">http://${w.ip}</a> o <a href="http://${w.host}.local">http://${w.host}.local</a>.`);return}
+    if(!w){if(++lost>=3){clearInterval(wifiTry);
+      wifiMsg("ok",`📶 <b>Il telefono si è scollegato dall'AP.</b> Di solito vuol dire che ESPGate si è collegato a “${n}” e ha spento l'AP. ${home}<br>${fail}`)}return}
+    lost=0;
+    if(Date.now()-t0>45000){clearInterval(wifiTry);
+      wifiMsg("err",`❌ <b>Non riesco a collegarmi a “${n}”.</b> Controlla il nome (maiuscole e minuscole contano), la password e che la rete sia a 2,4 GHz, poi premi di nuovo “Cambia credenziali”. L'AP “ESPGate” resta acceso e ESPGate continua a riprovare con questi dati.`)}
+  },2000);
 }
 function showWifi(w){
   w=w||{};
@@ -491,13 +527,10 @@ async function save(e){
     const r=await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(collect())});
     if(!r.ok)throw new Error(await r.text());
     const q=new URLSearchParams();
-    const ssid=document.querySelector("[name=wifi_ssid]").value.trim();
-    if(ssid&&!$("#wifiForm").classList.contains("hide")){q.set("ssid",ssid);q.set("psk",document.querySelector("[name=wifi_psk]").value)}
     q.set("tg_on",$("#tg_on").checked?"1":"0");q.set("tg_chat",document.querySelector("[name=tg_chat_id]").value.trim());
     q.set("tg_token",$("#tg_token").value.trim());
     const n=await fetch("/api/net?"+q,{method:"POST"});
     if(!n.ok)throw new Error(await n.text());
-    wifiEdit(false);
     toast("Salvato ✓");
   }catch(x){toast("Errore: "+x.message)}
   return false;
