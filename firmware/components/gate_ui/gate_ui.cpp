@@ -153,6 +153,19 @@ void write_settings(JsonObject root, const Settings &s) {
 }  // namespace
 #endif
 
+// The httpd task has only ~4.3 KB of stack (fixed by ESPHome) and ran out of it. These helpers keep the big
+// things off it: JSON is built in a heap string, and each route runs in its own frame (noinline), so the
+// buffers of different routes are never on the stack together.
+static void __attribute__((noinline)) send_json(AsyncWebServerRequest *request, const json::json_build_t &f) {
+  std::string out;
+  {
+    JsonDocument doc;  // heap-allocated pool
+    f(doc.to<JsonObject>());
+    serializeJson(doc, out);
+  }
+  request->send(200, "application/json", out.c_str());
+}
+
 void GateUI::handleBody(AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
   if (index == 0) {
     this->body_.clear();
@@ -232,7 +245,7 @@ void GateUI::dump_config() { ESP_LOGCONFIG(TAG, "Gate UI: %u bytes (gzip), passw
 #ifdef USE_WEBSERVER_AUTH
 // True if the request reached us through the setup AP "ESPGate" (already protected by its Wi-Fi password).
 // There the page opens with no login, so the phone's captive portal window works.
-static bool via_setup_ap(AsyncWebServerRequest *request) {
+static bool __attribute__((noinline)) via_setup_ap(AsyncWebServerRequest *request) {
   if (!wifi::global_wifi_component->is_ap_active()) return false;
   esp_netif_t *ap = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
   esp_netif_ip_info_t info;
@@ -266,7 +279,8 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
     return;
   }
 #endif
-  char buf[AsyncWebServerRequest::URL_BUF_SIZE];
+  // Static, not on the small httpd stack: the single httpd task serves one request at a time.
+  static char buf[AsyncWebServerRequest::URL_BUF_SIZE];
   StringRef ref = request->url_to(buf);
   std::string_view url(ref.c_str(), ref.size());
 
@@ -276,7 +290,7 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
     r->addHeader("Cache-Control", "no-store");
     request->send(r);
   } else if (url == "/api/status") {
-    auto body = json::build_json([this](JsonObject root) {
+    send_json(request, [this](JsonObject root) {
 #ifdef USE_GATE_CONTROLLER
       auto *c = this->controller_;
       root["state"] = c->state_name();
@@ -333,12 +347,11 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
       }
       w["host"] = App.get_name().c_str();
     });
-    request->send(200, "application/json", body.c_str());
   } else if (url == "/api/config") {
     if (request->method() == HTTP_POST) {
       this->config_post_(request);
     } else {
-      auto body = json::build_json([this](JsonObject root) {
+      send_json(request, [this](JsonObject root) {
 #ifdef USE_GATE_CONTROLLER
         write_settings(root, this->controller_->settings());
 #else
@@ -380,7 +393,6 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
           root["telegram_chat_id"] = this->telegram_->chat_id();
         }
       });
-      request->send(200, "application/json", body.c_str());
     }
   } else if (url == "/api/wifi" && request->method() == HTTP_POST) {
     // Home Wi-Fi, saved on its own so the page can confirm it. Values in the query string, never logged.
@@ -433,7 +445,7 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
     std::vector<gate_telegram::GateTelegram::Chat> chats;
     std::string error;
     const uint32_t left = this->telegram_ != nullptr ? this->telegram_->discovery(chats, error) : 0;
-    auto body = json::build_json([&](JsonObject root) {
+    send_json(request, [&](JsonObject root) {
       root["left_s"] = left;
       root["error"] = error;
       JsonArray a = root["chats"].to<JsonArray>();
@@ -445,7 +457,6 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
         o["name"] = c.name;
       }
     });
-    request->send(200, "application/json", body.c_str());
   } else if (url == "/api/tg/reset" && request->method() == HTTP_POST) {
     if (this->telegram_ != nullptr) this->defer([this]() { this->telegram_->reset(); });
     request->send(200, "text/plain", "ok");

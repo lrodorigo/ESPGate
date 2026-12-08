@@ -20,6 +20,8 @@ namespace esphome::gate_telegram {
 static const char *const TAG = "gate_telegram";
 static constexpr size_t CMD_LEN = 24;
 static constexpr size_t MSG_LEN = 320;
+// TLS handshakes with certificate checks (esp_http_client + mbedTLS) need well over 8 KB: 8 KB overflowed.
+static constexpr uint32_t TASK_STACK = 16384;
 
 void GateTelegram::setup() {
   this->lock_ = xSemaphoreCreateMutex();
@@ -35,7 +37,7 @@ void GateTelegram::setup() {
   }
   this->rx_ = xQueueCreate(8, CMD_LEN);
   this->tx_ = xQueueCreate(8, MSG_LEN);
-  xTaskCreate(&GateTelegram::task_main_, "telegram", 8192, this, tskIDLE_PRIORITY + 1, nullptr);
+  xTaskCreate(&GateTelegram::task_main_, "telegram", TASK_STACK, this, tskIDLE_PRIORITY + 1, &this->task_);
 }
 
 void GateTelegram::dump_config() {
@@ -111,7 +113,29 @@ void GateTelegram::send(const std::string &text) {
   xQueueSend(this->tx_, buf, 0);
 }
 
+// Logs the smallest free stack seen so far (bytes) of the Telegram task and of the web server task, each time it
+// drops: a value near 0 means that task needs a bigger stack.
+void GateTelegram::check_stacks_() {
+  const uint32_t now = millis();
+  if (now - this->stack_check_at_ < 10000) return;
+  this->stack_check_at_ = now;
+  struct Probe {
+    const char *name;
+    TaskHandle_t h;
+    uint32_t &min;
+  } probes[] = {{"telegram", this->task_, this->stack_min_tg_}, {"httpd", xTaskGetHandle("httpd"), this->stack_min_httpd_}};
+  for (auto &p : probes) {
+    if (p.h == nullptr) continue;
+    const uint32_t free_b = uxTaskGetStackHighWaterMark(p.h);
+    if (free_b >= p.min) continue;
+    p.min = free_b;
+    if (free_b < 1024) ESP_LOGW(TAG, "stack of task %s: only %" PRIu32 " bytes left at most", p.name, free_b);
+    else ESP_LOGD(TAG, "stack of task %s: %" PRIu32 " bytes free at least", p.name, free_b);
+  }
+}
+
 void GateTelegram::loop() {
+  this->check_stacks_();
   char cmd[CMD_LEN];
   while (xQueueReceive(this->rx_, cmd, 0) == pdTRUE) {
     ESP_LOGI(TAG, "command: %s", cmd);

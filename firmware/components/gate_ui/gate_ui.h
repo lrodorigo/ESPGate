@@ -36,7 +36,7 @@ class GateUI : public AsyncWebHandler, public Component {
   void handleRequest(AsyncWebServerRequest *request) override;
 
  protected:
-  void config_post_(AsyncWebServerRequest *request);
+  void __attribute__((noinline)) config_post_(AsyncWebServerRequest *request);
   bool read_body_(AsyncWebServerRequest *request);
 
   web_server_base::WebServerBase *base_;

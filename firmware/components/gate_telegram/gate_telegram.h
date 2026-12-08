@@ -11,6 +11,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/semphr.h>
+#include <freertos/task.h>
 
 namespace esphome::gate_telegram {
 
@@ -61,6 +62,7 @@ class GateTelegram : public Component {
   void post_message_(const char *chat, const char *text);
   bool remember_chat_(JsonObject chat);
   bool discovering_() const;
+  void check_stacks_();
 
   struct Saved {
     bool enabled;
@@ -82,6 +84,8 @@ class GateTelegram : public Component {
   std::vector<Chat> chats_;
   std::string error_;
   std::vector<Trigger<std::string> *> triggers_;
+  TaskHandle_t task_{nullptr};
+  uint32_t stack_check_at_{0}, stack_min_tg_{UINT32_MAX}, stack_min_httpd_{UINT32_MAX};
   QueueHandle_t rx_{nullptr};  // task -> loop: command words
   QueueHandle_t tx_{nullptr};  // loop/others -> task: texts to send
 };
