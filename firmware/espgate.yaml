@@ -3,6 +3,10 @@ substitutions:
 
 esphome:
   name: ${name}
+  name_add_mac_suffix: true   # hostname and setup AP become espgate-<last 3 MAC bytes>: several units can coexist
+  project:
+    name: lrodorigo.espgate
+    version: "1.0.0"   # bump at every release, then tag: git tag fw-v1.0.0
   on_boot:
     priority: -100
     then:
@@ -29,7 +33,7 @@ ota:
 wifi:
   # Home Wi-Fi credentials are entered from the captive portal / UI and stored in NVS.
   ap:
-    ssid: "ESPGate"
+    # no ssid: the default is the device name, i.e. espgate-<mac suffix>
     password: !secret ap_password
 
 captive_portal:
@@ -70,7 +74,7 @@ globals:
 # STATUS LED, by priority:
 #   very fast blink (50/50 ms):               factory reset under way (CONFIG held 15 s)
 #   heartbeat (two short pulses every 1.2 s): gate moving, or paused by a photocell
-#   fast blink (100/100 ms):                  setup AP "ESPGate" active
+#   on with a 100 ms gap every 2 s:           setup AP "espgate-xxxxxx" active
 #   slow blink (500/500 ms):                  not connected to the home Wi-Fi
 #   steady on:                                connected
 interval:
@@ -87,7 +91,7 @@ interval:
             const uint32_t p = t % 1200;
             on = p < 100 || (p >= 200 && p < 300);
           } else if (wifi->is_ap_active()) {
-            on = (t / 100) % 2 == 0;
+            on = t % 2000 >= 100;
           } else if (!wifi->is_connected()) {
             on = (t / 500) % 2 == 0;
           } else {
@@ -99,6 +103,13 @@ interval:
           }
 
 # Optocoupled inputs (active LOW), debounced.
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      name: "Indirizzo IP"
+    mac_address:
+      name: "MAC"
+
 binary_sensor:
   - platform: gpio
     id: photo1
@@ -159,8 +170,9 @@ binary_sensor:
     on_release:
       - script.stop: factory_reset_hold
 
+# CONFIG held: 5 s = setup AP "espgate-xxxxxx" (home Wi-Fi settings untouched); 15 s = factory reset.
 # Factory reset: erases everything saved in NVS (home Wi-Fi, gate settings, Telegram) and reboots. With no
-# Wi-Fi saved the setup AP "ESPGate" comes up. The UI password, API key and AP password are in the firmware.
+# Wi-Fi saved the setup AP "espgate-xxxxxx" comes up. The UI password, API key and AP password are in the firmware.
 button:
   - platform: factory_reset
     id: factory_reset_btn
@@ -170,7 +182,10 @@ script:
   - id: factory_reset_hold
     mode: restart
     then:
-      - delay: 15s
+      - delay: 5s
+      - lambda: |-
+          if (id(setup_ui).start_setup_ap()) id(setup_ap_timeout).execute();
+      - delay: 10s
       - if:
           condition:
             lambda: return id(gate).idle();  # never while the motor is running
@@ -179,6 +194,21 @@ script:
             - globals.set: {id: factory_resetting, value: "true"}
             - delay: 1s  # LED feedback before the reboot
             - button.press: factory_reset_btn
+
+  # An AP raised on request while the home Wi-Fi is up closes after 10 minutes (via reboot, once the gate is
+  # still). When the Wi-Fi is down the AP is the only way in, so it is left alone.
+  - id: setup_ap_timeout
+    mode: restart
+    then:
+      - delay: 10min
+      - wait_until:
+          condition:
+            lambda: return id(gate).idle();
+      - if:
+          condition:
+            wifi.connected:
+          then:
+            - lambda: App.safe_reboot();
 
 cover:
   - platform: gate_controller
@@ -231,6 +261,7 @@ gate_telegram:
         else id(tg).send("Comandi: /apri /chiudi /stop /pedonale /stato");
 
 gate_ui:
+  id: setup_ui
   controller_id: gate
   telegram_id: tg
   password: !secret ui_password  # login: admin

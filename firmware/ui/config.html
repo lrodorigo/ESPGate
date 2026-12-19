@@ -226,7 +226,7 @@ button.primary{position:sticky;bottom:10px;z-index:5;box-shadow:0 4px 14px #0009
   <div id="wifiForm" class="hide">
     <input class="txt" type="text" name="wifi_ssid" autocomplete="off" placeholder="Nome della rete">
     <input class="txt" type="password" name="wifi_psk" autocomplete="off" placeholder="Password (vuota = rete aperta)">
-    <div class="note">Serve a Telegram e a Home Assistant. Solo reti a 2,4 GHz. Quando ESPGate si collega l'AP "ESPGate" si spegne: il telefono va ricollegato al Wi-Fi di casa. Se poi la rete di casa non risponde per 90 s, l'AP torna da solo.</div>
+    <div class="note">Serve a Telegram e a Home Assistant. Solo reti a 2,4 GHz. Quando ESPGate si collega l'AP "espgate-xxxxxx" si spegne: il telefono va ricollegato al Wi-Fi di casa. Se poi la rete di casa non risponde per 90 s, l'AP torna da solo.</div>
     <div style="display:flex;gap:8px;margin-top:8px"><button type="button" style="flex:1" onclick="wifiEdit(false)">Annulla</button><button type="button" class="go" style="flex:2" onclick="wifiSave()">Salva e collega</button></div>
   </div>
   <div id="wifiMsg" class="wmsg hide"></div>
@@ -337,7 +337,7 @@ async function wifiSave(){
   wifiEdit(false);
   const n=ssid.replace(/[<>&"']/g,""),host=(window.lastStatus&&lastStatus.wifi&&lastStatus.wifi.host)||"espgate";
   const home=`Collega il telefono a “${n}” e apri <a href="http://${host}.local">http://${host}.local</a> (o l'indirizzo IP che trovi nel router).`;
-  const fail=`Se l'AP “ESPGate” ricompare (entro circa 2 minuti), il collegamento non è riuscito: ricollegati all'AP, apri la pagina e controlla nome e password.`;
+  const fail=`Se l'AP “espgate-xxxxxx” ricompare (entro circa 2 minuti), il collegamento non è riuscito: ricollegati all'AP, apri la pagina e controlla nome e password.`;
   if(j.mode=="reboot"){
     wifiMsg("ok",`✅ <b>Salvato.</b> ESPGate si riavvia e si collega a “${n}”: tra circa 30 s. ${home}<br>${fail}`);return}
   // From the setup AP: follow the attempt while the page can still reach the board.
@@ -346,12 +346,12 @@ async function wifiSave(){
   wifiTry=setInterval(async()=>{
     let w=null;try{w=(await (await fetch("/api/status",{cache:"no-store"})).json()).wifi}catch(x){}
     if(w&&w.connected&&w.ssid==ssid){clearInterval(wifiTry);
-      wifiMsg("ok",`✅ <b>Collegato a “${n}”</b>, indirizzo <a href="http://${w.ip}">${w.ip}</a>. L'AP “ESPGate” ora si spegne. Collega il telefono a “${n}” e apri <a href="http://${w.ip}">http://${w.ip}</a> o <a href="http://${w.host}.local">http://${w.host}.local</a>.`);return}
+      wifiMsg("ok",`✅ <b>Collegato a “${n}”</b>, indirizzo <a href="http://${w.ip}">${w.ip}</a>. L'AP “espgate-xxxxxx” ora si spegne. Collega il telefono a “${n}” e apri <a href="http://${w.ip}">http://${w.ip}</a> o <a href="http://${w.host}.local">http://${w.host}.local</a>.`);return}
     if(!w){if(++lost>=3){clearInterval(wifiTry);
       wifiMsg("ok",`📶 <b>Il telefono si è scollegato dall'AP.</b> Di solito vuol dire che ESPGate si è collegato a “${n}” e ha spento l'AP. ${home}<br>${fail}`)}return}
     lost=0;
     if(Date.now()-t0>45000){clearInterval(wifiTry);
-      wifiMsg("err",`❌ <b>Non riesco a collegarmi a “${n}”.</b> Controlla il nome (maiuscole e minuscole contano), la password e che la rete sia a 2,4 GHz, poi premi di nuovo “Cambia credenziali”. L'AP “ESPGate” resta acceso e ESPGate continua a riprovare con questi dati.`)}
+      wifiMsg("err",`❌ <b>Non riesco a collegarmi a “${n}”.</b> Controlla il nome (maiuscole e minuscole contano), la password e che la rete sia a 2,4 GHz, poi premi di nuovo “Cambia credenziali”. L'AP “espgate-xxxxxx” resta acceso e ESPGate continua a riprovare con questi dati.`)}
   },2000);
 }
 function showWifi(w){
@@ -363,7 +363,8 @@ function showWifi(w){
   ico.innerHTML=`<svg viewBox="0 0 26 22">${bars}<path class="x" d="M3 2l20 18"/></svg>`+(w.connected?"":"<span>AP</span>");
   ico.title=w.connected?`${w.ssid} (${w.rssi} dBm)`:"Non collegato";
   $("#wifiName").textContent=w.connected?w.ssid:"Non collegato";
-  $("#wifiSt").innerHTML=w.connected?`${w.rssi} dBm · <a href="http://${w.ip}" style="color:var(--acc)">${w.ip}</a> · ${w.host}.local`:"Collegati all'AP “ESPGate” (192.168.4.1)";
+  $("#wifiSt").innerHTML=w.connected?`${w.rssi} dBm · <a href="http://${w.ip}" style="color:var(--acc)">${w.ip}</a> · ${w.host}.local`:"Collegati all'AP “espgate-xxxxxx” (192.168.4.1)";
+  if(w.mac)$("#wifiSt").innerHTML+=`<br>MAC ${w.mac}`;
 }
 function tgUI(){
   $("#tgBody").classList.toggle("hide",!$("#tg_on").checked);

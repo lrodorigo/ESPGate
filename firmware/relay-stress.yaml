@@ -1,0 +1,113 @@
+# Bench firmware: endless relay cycling with the real timings, counters printed on the log.
+# Flash:   .venv/bin/esphome run relay-stress.yaml --device /dev/cu.usbserial-0001
+# Log:     .venv/bin/esphome logs relay-stress.yaml --device /dev/cu.usbserial-0001
+# OTA works too: same name as espgate.yaml (espgate-<mac>.local), so
+#   .venv/bin/esphome run relay-stress.yaml --device espgate-xxxxxx.local
+#   .venv/bin/esphome logs relay-stress.yaml --device espgate-xxxxxx.local   (logs over Wi-Fi)
+# Needs wifi_ssid / wifi_password in secrets.yaml (this firmware does not read the NVS credentials).
+# CONFIG button (GPIO13) pauses / resumes the test.
+substitutions:
+  run_ms: "400"      # N and L closed (motor running)
+  pause_ms: "4500"   # everything open between cycles (after the 500 ms before DIR)
+  cool_every: "50"         # cycles between cooling breaks
+  cool_ms: "300000"        # cooling break (5 min)
+  off_before_dir: "500ms"
+  l_to_n: "50ms"
+  dir_to_l: "50ms"
+
+esphome:
+  name: espgate
+  name_add_mac_suffix: true
+  on_boot:
+    priority: -100
+    then:
+      - logger.log:
+          format: "Counters at boot: cycles=%u L=%u N=%u DIR=%u"
+          args: ['id(cnt_cycles)', 'id(cnt_l)', 'id(cnt_n)', 'id(cnt_dir)']
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+
+preferences:
+  flash_write_interval: 1min   # counters survive a reset, with at most 1 min of loss
+
+output:
+  - {platform: gpio, id: relay_pwr, pin: GPIO16}   # L enable
+  - {platform: gpio, id: relay_dir, pin: GPIO7}
+  - {platform: gpio, id: relay_n1, pin: GPIO15}    # neutral: the protected relay
+
+globals:
+  - {id: cnt_cycles, type: uint32_t, restore_value: yes, initial_value: "0"}
+  - {id: cnt_l, type: uint32_t, restore_value: yes, initial_value: "0"}
+  - {id: cnt_n, type: uint32_t, restore_value: yes, initial_value: "0"}
+  - {id: cnt_dir, type: uint32_t, restore_value: yes, initial_value: "0"}
+  - {id: running, type: bool, initial_value: "true"}
+  - {id: dir_on, type: bool, initial_value: "false"}
+
+binary_sensor:
+  - platform: gpio
+    id: btn_config
+    pin: {number: GPIO13, mode: INPUT_PULLUP, inverted: true}
+    filters: [{delayed_on: 50ms}]
+    on_press:
+      - lambda: |-
+          id(running) = !id(running);
+          ESP_LOGW("stress", id(running) ? "RESUMED" : "PAUSED (after the current cycle)");
+
+script:
+  - id: cycle
+    mode: single
+    then:
+      - lambda: |-
+          id(dir_on) = !id(dir_on);
+          if (id(dir_on)) id(relay_dir).turn_on(); else id(relay_dir).turn_off();
+          id(cnt_dir)++;
+      - delay: ${dir_to_l}
+      - output.turn_on: relay_pwr
+      - lambda: id(cnt_l)++;
+      - delay: ${l_to_n}
+      - output.turn_on: relay_n1
+      - lambda: id(cnt_n)++;
+      - delay: ${run_ms}ms
+      # stop: the neutral opens first, then L
+      - output.turn_off: relay_n1
+      - delay: ${l_to_n}
+      - output.turn_off: relay_pwr
+      - lambda: |-
+          id(cnt_cycles)++;
+          ESP_LOGI("stress", "cycle=%u  L=%u  N=%u  DIR=%u", id(cnt_cycles), id(cnt_l), id(cnt_n), id(cnt_dir));
+      - delay: ${off_before_dir}
+      - delay: ${pause_ms}ms
+      - if:
+          condition:
+            lambda: return id(cnt_cycles) % ${cool_every} == 0;
+          then:
+            - logger.log: "Cooling break ${cool_ms} ms"
+            - delay: ${cool_ms}ms
+
+interval:
+  - interval: 500ms
+    then:
+      - if:
+          condition:
+            lambda: return id(running) && !id(cycle).is_running();
+          then:
+            - script.execute: cycle

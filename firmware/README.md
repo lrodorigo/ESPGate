@@ -55,7 +55,7 @@ Pilotato da un `interval` in `espgate.yaml`. Se valgono più condizioni, vince l
 |---|---|
 | Lampeggio velocissimo (50/50 ms) | Factory reset in corso (CONFIG tenuto premuto 15 s) |
 | Heartbeat (due impulsi brevi ogni 1,2 s) | Operazione in corso: cancello in movimento, anche nel pre-lampeggio, o in pausa per una fotocellula |
-| Lampeggio veloce (100/100 ms) | AP di configurazione "ESPGate" attivo |
+| Acceso con un buco di 100 ms ogni 2 s | AP di configurazione "espgate-xxxxxx" attivo |
 | Lampeggio lento (500/500 ms) | Non connesso al Wi-Fi di casa |
 | Fisso | Connesso al Wi-Fi |
 
@@ -72,7 +72,7 @@ Note: GPIO0 (FLASH) e GPIO13 (CONFIG) sono pin di strapping/utente: si usano sol
 
 ### Factory reset (pulsante CONFIG)
 
-Tenere premuto **CONFIG** (SW3, GPIO13) per **15 s** a cancello fermo: il LED STATUS lampeggia velocissimo per 1 s e la scheda si riavvia con tutto ciò che è salvato in NVS cancellato: Wi-Fi di casa, impostazioni del cancello (tornano i default del YAML), token e chat Telegram. Senza Wi-Fi salvato si accende subito l'AP "ESPGate" (LED a lampeggio veloce) per riconfigurarla. Restano quelli compilati nel firmware: password della pagina, chiave API e password dell'AP. Se si rilascia prima dei 15 s non succede nulla; con il cancello in movimento il reset viene ignorato.
+Tenere premuto **CONFIG** (SW3, GPIO13) per **15 s** a cancello fermo: il LED STATUS lampeggia velocissimo per 1 s e la scheda si riavvia con tutto ciò che è salvato in NVS cancellato: Wi-Fi di casa, impostazioni del cancello (tornano i default del YAML), token e chat Telegram. Senza Wi-Fi salvato si accende subito l'AP "espgate-xxxxxx" (LED a lampeggio veloce) per riconfigurarla. Restano quelli compilati nel firmware: password della pagina, chiave API e password dell'AP. Se si rilascia prima dei 15 s non succede nulla; con il cancello in movimento il reset viene ignorato.
 
 ## 3. Sequenza dei relè e sicurezza
 
@@ -248,9 +248,9 @@ Nel blocco `cover` di `espgate.yaml`: `open_duration`, `close_duration`, `prefla
 
 ## 7. UI web e API
 
-La UI è la pagina `ui/config.html`, incorporata nel firmware. `gate_ui` risponde a **ogni GET** con la pagina (così funziona anche come captive portal sull'AP "ESPGate"), quindi il `web_server` di ESPHome non può convivere: non è nel YAML.
+La UI è la pagina `ui/config.html`, incorporata nel firmware. `gate_ui` risponde a **ogni GET** con la pagina (così funziona anche come captive portal sull'AP "espgate-xxxxxx"), quindi il `web_server` di ESPHome non può convivere: non è nel YAML.
 
-**Password.** La pagina e tutte le API chiedono utente `admin` e la password `ui_password` di `secrets.yaml` (autenticazione HTTP Basic: la chiede il browser e la ricorda). Con `password: ""` in `gate_ui` l'accesso è libero. **Dall'AP "ESPGate" la password non viene chiesta** (l'AP è già protetto da `ap_password`): così la finestra del captive portal che il telefono apre da solo mostra subito la pagina. La password vale solo per chi arriva dal Wi-Fi di casa. La password viaggia in chiaro (HTTP, non HTTPS): protegge da chi è sulla rete per caso, non da chi la intercetta.
+**Password.** La pagina e tutte le API chiedono utente `admin` e la password `ui_password` di `secrets.yaml` (autenticazione HTTP Basic: la chiede il browser e la ricorda). Con `password: ""` in `gate_ui` l'accesso è libero. **Dall'AP "espgate-xxxxxx" la password non viene chiesta** (l'AP è già protetto da `ap_password`): così la finestra del captive portal che il telefono apre da solo mostra subito la pagina. La password vale solo per chi arriva dal Wi-Fi di casa. La password viaggia in chiaro (HTTP, non HTTPS): protegge da chi è sulla rete per caso, non da chi la intercetta.
 
 La pagina ha lo **Stato** con i pulsanti Apri / Stop / Chiudi, la **Diagnostica** (ingressi e uscite dal vivo, con il verso della marcia nel riquadro "Fase motore") e tre schede: **Tipologia e Cablaggio**, **Ingressi**, **Rete**. Un unico pulsante "Salva configurazione" salva tutto.
 
@@ -258,10 +258,10 @@ La pagina ha lo **Stato** con i pulsanti Apri / Stop / Chiudi, la **Diagnostica*
 
 Si imposta nella scheda **Rete** con "Cambia credenziali" e **"Salva e collega"**: è un salvataggio a parte, non serve "Salva configurazione". Solo reti a 2,4 GHz; password da 8 a 64 caratteri, vuota per una rete aperta. Non si può salvare con il cancello in movimento.
 
-- **Dall'AP "ESPGate"** (prima configurazione o dopo un factory reset): la scheda prova subito a collegarsi e la pagina segue il tentativo. Se riesce, mostra l'indirizzo IP e l'AP si spegne: il telefono va ricollegato al Wi-Fi di casa e la pagina si riapre da `http://IP` o `http://espgate.local`. Spesso il telefono perde l'AP proprio mentre la scheda si collega: in quel caso la pagina lo dice e spiega come andare avanti.
+- **Dall'AP "espgate-xxxxxx"** (prima configurazione o dopo un factory reset): la scheda prova subito a collegarsi e la pagina segue il tentativo. Se riesce, mostra l'indirizzo IP e l'AP si spegne: il telefono va ricollegato al Wi-Fi di casa e la pagina si riapre da `http://IP` o `http://espgate-xxxxxx.local`. Spesso il telefono perde l'AP proprio mentre la scheda si collega: in quel caso la pagina lo dice e spiega come andare avanti.
 - **Dal Wi-Fi di casa** (cambio rete): la scheda salva e si riavvia, poi si collega alla nuova rete.
 
-**Se non riesce a collegarsi** (nome o password sbagliati, rete a 5 GHz, segnale debole): le credenziali restano salvate e la scheda continua a riprovare. L'AP "ESPGate" resta acceso, o si riaccende dopo 90 s senza collegamento (anche dopo il riavvio di un cambio rete, o se il router di casa si spegne): ci si ricollega all'AP e si correggono i dati. Dall'AP, se dopo 45 s non è collegata, la pagina mostra l'errore. Il cancello funziona normalmente anche senza Wi-Fi (pulsanti, RF, fotocellule, autochiusura); mancano solo Telegram e Home Assistant.
+**Se non riesce a collegarsi** (nome o password sbagliati, rete a 5 GHz, segnale debole): le credenziali restano salvate e la scheda continua a riprovare. L'AP "espgate-xxxxxx" resta acceso, o si riaccende dopo 90 s senza collegamento (anche dopo il riavvio di un cambio rete, o se il router di casa si spegne): ci si ricollega all'AP e si correggono i dati. Dall'AP, se dopo 45 s non è collegata, la pagina mostra l'errore. Il cancello funziona normalmente anche senza Wi-Fi (pulsanti, RF, fotocellule, autochiusura); mancano solo Telegram e Home Assistant.
 
 ### API
 
@@ -341,11 +341,11 @@ pip install esphome
 esphome config espgate.yaml                        # valida
 esphome compile espgate.yaml                       # compila
 esphome run espgate.yaml --device /dev/ttyUSB0     # 1° flash via UART (FLASH + RESET per il bootloader)
-esphome run espgate.yaml --device espgate.local    # dal 2° in poi: OTA
+esphome run espgate.yaml --device espgate-xxxxxx.local    # dal 2° in poi: OTA
 esphome logs espgate.yaml
 ```
 
-`secrets.yaml` contiene solo `api_key` (chiave API per Home Assistant, es. `openssl rand -base64 32`), `ap_password` (password dell'AP "ESPGate") e `ui_password` (password della pagina di configurazione, utente `admin`). Wi-Fi di casa, token e chat Telegram si inseriscono dalla UI e restano in NVS. L'OTA non ha password: la protegge la password del Wi-Fi. Se l'OTA fallisce, si usa la UART (header J4).
+`secrets.yaml` contiene solo `api_key` (chiave API per Home Assistant, es. `openssl rand -base64 32`), `ap_password` (password dell'AP "espgate-xxxxxx") e `ui_password` (password della pagina di configurazione, utente `admin`). Wi-Fi di casa, token e chat Telegram si inseriscono dalla UI e restano in NVS. L'OTA non ha password: la protegge la password del Wi-Fi. Se l'OTA fallisce, si usa la UART (header J4).
 
 **Dopo ogni modifica a `ui/config.html` o al C++ bisogna ricompilare e riflashare**: la pagina è incorporata nel binario.
 

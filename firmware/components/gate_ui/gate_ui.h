@@ -31,6 +31,10 @@ class GateUI : public AsyncWebHandler, public Component {
   void set_controller(gate_controller::GateController *c) { this->controller_ = c; }
 #endif
 
+  // Raises the setup AP (and captive portal) on demand, even while the home Wi-Fi is connected.
+  // Returns false if the AP is already up.
+  bool start_setup_ap();
+
   bool canHandle(AsyncWebServerRequest *request) const override;
   void handleBody(AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) override;
   void handleRequest(AsyncWebServerRequest *request) override;

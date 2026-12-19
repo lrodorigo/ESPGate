@@ -3,6 +3,9 @@
 #include "esphome/core/log.h"
 #include "esphome/components/json/json_util.h"
 #include "esphome/components/wifi/wifi_component.h"
+#ifdef USE_CAPTIVE_PORTAL
+#include "esphome/components/captive_portal/captive_portal.h"
+#endif
 #include <cinttypes>
 #include <cmath>
 #include <string_view>
@@ -10,6 +13,7 @@
 #ifdef USE_WEBSERVER_AUTH
 #include <esp_http_server.h>
 #include <esp_netif.h>
+#include <esp_mac.h>
 #include <lwip/sockets.h>
 #endif
 
@@ -231,6 +235,26 @@ void GateUI::config_post_(AsyncWebServerRequest *request) {
   request->send(200, "text/plain", "ok");
 }
 
+// ESPHome has no public way to force the fallback AP: reach the protected WiFiComponent::setup_ap_config_()
+// through an explicit instantiation, which is exempt from access checks.
+void call_setup_ap(wifi::WiFiComponent *w);
+template <typename Tag, void (wifi::WiFiComponent::*Fn)()> struct Access {
+  friend void call_setup_ap(wifi::WiFiComponent *w) { (w->*Fn)(); }
+};
+struct SetupApTag {};
+template struct Access<SetupApTag, &wifi::WiFiComponent::setup_ap_config_>;
+
+bool GateUI::start_setup_ap() {
+  auto *w = wifi::global_wifi_component;
+  if (w->is_ap_active()) return false;
+  ESP_LOGI(TAG, "Starting setup AP on request");
+  call_setup_ap(w);
+#ifdef USE_CAPTIVE_PORTAL
+  if (captive_portal::global_captive_portal != nullptr) captive_portal::global_captive_portal->start();
+#endif
+  return true;
+}
+
 void GateUI::setup() {
   // Registered before captive_portal's own handler (handlers match in registration order).
   this->base_->add_handler_without_auth(this);
@@ -313,7 +337,8 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
       out["dir"] = o.dir_open;
       out["lamp"] = o.lamp;
       out["aux"] = c->aux_active();  // the relay: AUX function, or the leaf 2 neutral with 2 leaves
-      root["version"] = __DATE__;
+      root["version"] = ESPHOME_PROJECT_VERSION;
+      root["build"] = __DATE__ " " __TIME__;
 #else
       root["state"] = this->state_;
       const bool moving = this->state_ == "opening" || this->state_ == "closing";
@@ -346,6 +371,11 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
         w["ip"] = ip;
       }
       w["host"] = App.get_name().c_str();
+      uint8_t m[6];
+      esp_read_mac(m, ESP_MAC_WIFI_STA);
+      char mac[18];
+      snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X", m[0], m[1], m[2], m[3], m[4], m[5]);
+      w["mac"] = mac;
     });
   } else if (url == "/api/config") {
     if (request->method() == HTTP_POST) {
