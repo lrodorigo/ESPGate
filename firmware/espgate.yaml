@@ -23,6 +23,9 @@ esp32:
 logger:
   level: DEBUG
 
+debug:
+  update_interval: 60s
+
 api:
   encryption:
     key: !secret api_key
@@ -109,6 +112,9 @@ text_sensor:
       name: "Indirizzo IP"
     mac_address:
       name: "MAC"
+  - platform: debug
+    reset_reason:
+      name: "Motivo ultimo riavvio"
 
 binary_sensor:
   - platform: gpio
@@ -177,6 +183,40 @@ button:
   - platform: factory_reset
     id: factory_reset_btn
     internal: true
+  - platform: gate_controller
+    gate_id: gate
+    action: pedestrian
+    name: "Apertura pedonale"
+    icon: "mdi:walk"
+  - platform: gate_controller
+    gate_id: gate
+    action: toggle_reverse
+    name: "Apri-Chiudi o Inverti"
+    icon: "mdi:gate"
+
+sensor:
+  - platform: wifi_signal
+    name: "Segnale Wi-Fi"
+    update_interval: 60s
+  - platform: debug
+    free:
+      name: "Heap libero"
+    min_free:
+      name: "Heap libero minimo"
+  - platform: gate_controller
+    gate_id: gate
+    uptime_total:
+      name: "Uptime totale"
+    uptime_boot:
+      name: "Uptime dall'ultimo avvio"
+    relay_pwr_cycles:
+      name: "Commutazioni relè PWR"
+    relay_dir_cycles:
+      name: "Commutazioni relè DIR"
+    relay_n1_cycles:
+      name: "Commutazioni relè N1"
+    relay_aux_cycles:
+      name: "Commutazioni relè AUX"
 
 script:
   - id: factory_reset_hold
@@ -265,7 +305,3 @@ gate_ui:
   controller_id: gate
   telegram_id: tg
   password: !secret ui_password  # login: admin
-
-http_request:
-  verify_ssl: false
-  timeout: 10s

@@ -291,9 +291,12 @@ curl -u admin:PASSWORD -X POST 'http://IP/api/cmd?c=open'
 
 **Home Assistant** (API ESPHome cifrata):
 - `cover` "Gate" (apri, chiudi, stop).
+- `button`: "Apertura pedonale" (`pedestrian`) e "Apri-Chiudi o Inverti" (`toggle_reverse`), con le stesse regole di pulsanti/RF/Telegram.
 - `binary_sensor`: Photocell 1/2, Limit 1 (L1), Limit 2 (L2) (gli ingressi fisici, prima della rimappatura), Button 1/2, RF 1–4.
 - `switch` "AUX": agisce solo con la funzione AUX "Manuale" e 1 anta; altrimenti ignora il comando e rimanda lo stato reale.
-- La Diagnostica della UI con 2 ante mostra "Neutro motore 1/2" al posto di "Neutro motore" e "AUX", e con finecorsa "Uno per anta" chiama gli ingressi "Fine corsa anta 1/2".
+- `sensor` (diagnostici): "Segnale Wi-Fi" (RSSI), "Uptime totale" (cumulativo in NVS), "Uptime dall'ultimo avvio", "Commutazioni relè PWR / DIR / N1 / AUX" (contatori persistenti delle attivazioni dei 4 relè elettromeccanici, salvati in NVS ogni 15 min e allo spegnimento/riavvio pulito), "Heap libero" e "Heap libero minimo".
+- `text_sensor` (diagnostici): "Indirizzo IP", "MAC", "Motivo ultimo riavvio".
+- La Diagnostica della UI mostra anche uptime totale, tempo dall'ultimo avvio e contatori dei 4 relè; con 2 ante mostra "Neutro motore 1/2" al posto di "Neutro motore" e "AUX", e con finecorsa "Uno per anta" chiama gli ingressi "Fine corsa anta 1/2".
 
 **Telegram:** si abilita dalla UI (scheda Rete) con la procedura guidata: crea il bot con BotFather, incolla il token, premi "Cerca chat" e scrivi `/stato` dalla chat privata o dal gruppo da usare: ESPGate (collegato al Wi-Fi di casa) resta in ascolto 3 minuti, elenca le chat che hanno scritto e risponde in ognuna; si tocca quella giusta e si salva. "Reset" cancella token e chat e il bot smette di interrogare Telegram. Solo la chat indicata può comandare. Il bot usa un task dedicato e non blocca ESPHome; i comandi sono mappati nel blocco `on_command` di `espgate.yaml`.
 

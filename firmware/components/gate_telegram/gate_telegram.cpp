@@ -20,6 +20,8 @@ namespace esphome::gate_telegram {
 static const char *const TAG = "gate_telegram";
 static constexpr size_t CMD_LEN = 24;
 static constexpr size_t MSG_LEN = 320;
+// Safety cap on Telegram API response size so a huge group payload cannot exhaust SRAM.
+static constexpr size_t MAX_HTTP_BODY = 16384;
 // TLS handshakes with certificate checks (esp_http_client + mbedTLS) need well over 8 KB: 8 KB overflowed.
 static constexpr uint32_t TASK_STACK = 16384;
 
@@ -53,6 +55,30 @@ void GateTelegram::configure(bool enabled, const std::string &token, const std::
   this->settings_changed_ = true;
   xSemaphoreGive(this->lock_);
   this->save_();
+}
+
+bool GateTelegram::enabled() const {
+  if (this->lock_ == nullptr) return this->enabled_;
+  xSemaphoreTake(this->lock_, portMAX_DELAY);
+  const bool v = this->enabled_;
+  xSemaphoreGive(this->lock_);
+  return v;
+}
+
+bool GateTelegram::has_token() const {
+  if (this->lock_ == nullptr) return !this->token_.empty();
+  xSemaphoreTake(this->lock_, portMAX_DELAY);
+  const bool v = !this->token_.empty();
+  xSemaphoreGive(this->lock_);
+  return v;
+}
+
+std::string GateTelegram::chat_id() const {
+  if (this->lock_ == nullptr) return this->chat_id_;
+  xSemaphoreTake(this->lock_, portMAX_DELAY);
+  std::string v = this->chat_id_;
+  xSemaphoreGive(this->lock_);
+  return v;
 }
 
 void GateTelegram::reset() {
@@ -113,7 +139,7 @@ void GateTelegram::send(const std::string &text) {
   xQueueSend(this->tx_, buf, 0);
 }
 
-// Logs the smallest free stack seen so far (bytes) of the Telegram task and of the web server task, each time it
+// Logs the smallest free stack seen so far (bytes) of the Telegram, httpd, and loop tasks, each time it
 // drops: a value near 0 means that task needs a bigger stack.
 void GateTelegram::check_stacks_() {
   const uint32_t now = millis();
@@ -123,7 +149,11 @@ void GateTelegram::check_stacks_() {
     const char *name;
     TaskHandle_t h;
     uint32_t &min;
-  } probes[] = {{"telegram", this->task_, this->stack_min_tg_}, {"httpd", xTaskGetHandle("httpd"), this->stack_min_httpd_}};
+  } probes[] = {
+      {"telegram", this->task_, this->stack_min_tg_},
+      {"httpd", xTaskGetHandle("httpd"), this->stack_min_httpd_},
+      {"loopTask", xTaskGetCurrentTaskHandle(), this->stack_min_loop_},
+  };
   for (auto &p : probes) {
     if (p.h == nullptr) continue;
     const uint32_t free_b = uxTaskGetStackHighWaterMark(p.h);
@@ -155,6 +185,7 @@ void GateTelegram::run_() {
       this->settings_changed_ = false;
       this->announced_ = false;
       this->offset_ = 0;
+      this->close_http_();
     }
     this->t_token_ = this->token_;
     this->t_chat_ = this->chat_id_;
@@ -169,6 +200,7 @@ void GateTelegram::run_() {
       xSemaphoreGive(this->lock_);
     }
     if ((!active && !discover) || !network::is_connected()) {
+      this->close_http_();  // release TLS session RAM while idle or offline
       vTaskDelay(pdMS_TO_TICKS(2000));
       continue;
     }
@@ -186,43 +218,90 @@ void GateTelegram::run_() {
   }
 }
 
-static esp_err_t on_http_event(esp_http_client_event_t *e) {
-  if (e->event_id == HTTP_EVENT_ON_DATA && e->user_data != nullptr)
-    static_cast<std::string *>(e->user_data)->append(static_cast<const char *>(e->data), e->data_len);
+esp_err_t GateTelegram::on_http_event_(esp_http_client_event_t *e) {
+  if (e->event_id == HTTP_EVENT_ON_DATA && e->user_data != nullptr) {
+    auto *b = static_cast<HttpBuf *>(e->user_data);
+    if (b->out == nullptr || b->overflow) return ESP_OK;
+    if (b->out->size() + static_cast<size_t>(e->data_len) > MAX_HTTP_BODY) {
+      b->overflow = true;
+      return ESP_OK;
+    }
+    b->out->append(static_cast<const char *>(e->data), e->data_len);
+  }
   return ESP_OK;
+}
+
+void GateTelegram::close_http_() {
+  if (this->http_client_ != nullptr) {
+    esp_http_client_cleanup(this->http_client_);
+    this->http_client_ = nullptr;
+  }
 }
 
 int GateTelegram::http_(const std::string &method, const std::string &url, const std::string &body,
                          std::string &out) {
-  esp_http_client_config_t cfg = {};
-  cfg.url = url.c_str();
-  cfg.event_handler = on_http_event;
-  cfg.user_data = &out;
-  cfg.timeout_ms = 15000;
-  if (this->verify_ssl_) cfg.crt_bundle_attach = esp_crt_bundle_attach;
-  else cfg.skip_cert_common_name_check = true;
-  esp_http_client_handle_t c = esp_http_client_init(&cfg);
-  if (c == nullptr) return -1;
-  if (method == "POST") {
-    esp_http_client_set_method(c, HTTP_METHOD_POST);
-    esp_http_client_set_header(c, "Content-Type", "application/json");
-    esp_http_client_set_post_field(c, body.c_str(), body.size());
+  // Reuse the persistent keep-alive TLS client across requests to avoid ~21k TLS handshakes/day and heap churn.
+  // If a reused connection fails (e.g. server closed idle keep-alive), reconnect once transparently.
+  for (int attempt = 0; attempt < 2; attempt++) {
+    const bool reused = this->http_client_ != nullptr;
+    if (!reused) {
+      esp_http_client_config_t cfg = {};
+      cfg.url = url.c_str();
+      cfg.event_handler = &GateTelegram::on_http_event_;
+      cfg.user_data = &this->http_buf_;
+      cfg.timeout_ms = 15000;
+      cfg.keep_alive_enable = true;
+      cfg.keep_alive_idle = 30;
+      cfg.keep_alive_interval = 5;
+      cfg.keep_alive_count = 3;
+      if (this->verify_ssl_) cfg.crt_bundle_attach = esp_crt_bundle_attach;
+      else cfg.skip_cert_common_name_check = true;
+      this->http_client_ = esp_http_client_init(&cfg);
+      if (this->http_client_ == nullptr) return -1;
+    } else {
+      esp_http_client_set_url(this->http_client_, url.c_str());
+    }
+    if (method == "POST") {
+      esp_http_client_set_method(this->http_client_, HTTP_METHOD_POST);
+      esp_http_client_set_header(this->http_client_, "Content-Type", "application/json");
+      esp_http_client_set_post_field(this->http_client_, body.c_str(), body.size());
+    } else {
+      esp_http_client_set_method(this->http_client_, HTTP_METHOD_GET);
+      esp_http_client_delete_header(this->http_client_, "Content-Type");
+      esp_http_client_set_post_field(this->http_client_, nullptr, 0);
+    }
+    out.clear();
+    this->http_buf_.out = &out;
+    this->http_buf_.overflow = false;
+    const esp_err_t err = esp_http_client_perform(this->http_client_);
+    this->http_buf_.out = nullptr;
+    if (err != ESP_OK) {
+      this->close_http_();
+      if (reused && attempt == 0) continue;  // retry once on a fresh TLS connection
+      ESP_LOGW(TAG, "HTTP %s failed: %s", method.c_str(), esp_err_to_name(err));
+      return -1;
+    }
+    const int status = esp_http_client_get_status_code(this->http_client_);
+    if (this->http_buf_.overflow) {
+      ESP_LOGW(TAG, "HTTP %s response exceeded %u bytes, dropped", method.c_str(), (unsigned) MAX_HTTP_BODY);
+      out.clear();
+      this->close_http_();
+      return -1;
+    }
+    if (status != 200) {
+      ESP_LOGW(TAG, "HTTP %s failed: status %d", method.c_str(), status);
+      return status;
+    }
+    return status;
   }
-  const esp_err_t err = esp_http_client_perform(c);
-  const int status = esp_http_client_get_status_code(c);
-  esp_http_client_cleanup(c);
-  if (err != ESP_OK || status != 200) {
-    ESP_LOGW(TAG, "HTTP %s failed: %s, status %d", method.c_str(), esp_err_to_name(err), status);
-    return err != ESP_OK ? -1 : status;
-  }
-  return status;
+  return -1;
 }
 
 void GateTelegram::post_message_(const char *chat, const char *text) {
   const std::string payload = json::build_json([&](JsonObject root) {
     root["chat_id"] = chat;
     root["text"] = text;
-  }).c_str();
+  });
   std::string out;
   this->http_("POST", "https://api.telegram.org/bot" + this->t_token_ + "/sendMessage", payload, out);
 }
@@ -263,8 +342,8 @@ bool GateTelegram::remember_chat_(JsonObject chat) {
 
 void GateTelegram::poll_(bool active) {
   char url[160];
-  // Short long-poll: keeps outgoing messages responsive.
-  snprintf(url, sizeof(url), "/getUpdates?timeout=4&offset=%" PRId64, this->offset_);
+  // Short long-poll with bounded batch size: keeps outgoing messages responsive and responses small.
+  snprintf(url, sizeof(url), "/getUpdates?limit=5&timeout=4&offset=%" PRId64, this->offset_);
   std::string out;
   const int status = this->http_("GET", "https://api.telegram.org/bot" + this->t_token_ + url, "", out);
   {

@@ -6,6 +6,9 @@
 namespace esphome::gate_controller {
 
 static const char *const TAG = "gate_controller";
+// Periodic NVS flush interval for uptime and relay counters (keeps flash wear negligible).
+static constexpr uint32_t kStatsSaveIntervalMs = 15UL * 60UL * 1000UL;
+static constexpr uint32_t kUptimePublishIntervalMs = 60UL * 1000UL;
 
 cover::CoverTraits GateController::get_traits() {
   cover::CoverTraits traits;
@@ -167,13 +170,32 @@ void GateController::apply_outputs_(bool force) {
   // With 2 leaves the AUX relay is the neutral of leaf 2 (AUX COM wired to N).
   const bool two = this->settings_.leaves == 2;
   const bool aux = two ? o.n2 : o.aux;
+  const bool dir = o.dir_open != this->settings_.dir1_opens;
+  if (!force) {
+    // Count mechanical relay activations (OFF -> ON = 1 cycle). LAMP is an SSR and excluded.
+    if (o.pwr && !this->applied_.pwr) {
+      this->stats_.pwr_cycles++;
+      this->stats_dirty_ = true;
+    }
+    if (dir && !this->dir_level_) {
+      this->stats_.dir_cycles++;
+      this->stats_dirty_ = true;
+    }
+    if (o.n && !this->applied_.n) {
+      this->stats_.n1_cycles++;
+      this->stats_dirty_ = true;
+    }
+    if (this->aux_ != nullptr && aux && !this->aux_level_) {
+      this->stats_.aux_cycles++;
+      this->stats_dirty_ = true;
+    }
+  }
   // Order matters when several relays change in the same tick: neutrals open first, close last.
   if (force || o.n != this->applied_.n) {
     if (!o.n) this->n_->set_state(false);
   }
   if (this->aux_ != nullptr && (force || aux != this->aux_level_) && !aux) this->aux_->set_state(false);
   if (force || o.pwr != this->applied_.pwr) this->pwr_->set_state(o.pwr);
-  const bool dir = o.dir_open != this->settings_.dir1_opens;
   if (force || dir != this->dir_level_) this->dir_->set_state(dir);
   this->dir_level_ = dir;
   if (force || o.n != this->applied_.n) {
@@ -221,20 +243,88 @@ void GateController::setup() {
       ESP_LOGW(TAG, "Stored v1 settings are invalid, using the YAML defaults");
     }
   }
+  this->stats_pref_ = global_preferences->make_preference<Stats>(fnv1_hash("gate_stats"));
+  Stats saved_stats;
+  if (this->stats_pref_.load(&saved_stats) && saved_stats.version == Stats::kVersion) {
+    this->stats_ = saved_stats;
+  }
+  const uint32_t now = millis();
+  this->uptime_last_ms_ = now;
+  this->stats_saved_at_ = now;
+  this->uptime_pub_at_ = now;
   gate_fsm::Config c = this->cfg_;
   this->settings_.apply_to(c);
   this->lamp_blink_ms_ = this->settings_.blink_ms;
-  this->logic_ = new gate_fsm::GateLogic(millis(), c);  // NOLINT
+  this->logic_ = new gate_fsm::GateLogic(now, c);  // NOLINT
   this->apply_outputs_(true);  // safe state: everything off
+  this->publish_stats_(true, now);
+}
+
+void GateController::update_uptime_(uint32_t now) {
+  const uint32_t dt = now - this->uptime_last_ms_;
+  if (dt >= 1000) {
+    const uint32_t sec = dt / 1000;
+    this->stats_.uptime_s += sec;
+    this->boot_uptime_s_ += sec;
+    this->uptime_last_ms_ += sec * 1000;
+    this->stats_dirty_ = true;
+  }
+}
+
+void GateController::save_stats_(uint32_t now) {
+  this->stats_pref_.save(&this->stats_);
+  global_preferences->sync();
+  this->stats_dirty_ = false;
+  this->stats_saved_at_ = now;
+}
+
+void GateController::publish_stats_(bool force, uint32_t now) {
+#ifdef USE_SENSOR
+  if (force || now - this->uptime_pub_at_ >= kUptimePublishIntervalMs) {
+    this->uptime_pub_at_ = now;
+    if (this->uptime_sensor_ != nullptr)
+      this->uptime_sensor_->publish_state(static_cast<float>(this->stats_.uptime_s));
+    if (this->boot_uptime_sensor_ != nullptr)
+      this->boot_uptime_sensor_->publish_state(static_cast<float>(this->boot_uptime_s_));
+  }
+  if (this->pwr_cycles_sensor_ != nullptr && (force || this->stats_.pwr_cycles != this->published_stats_.pwr_cycles)) {
+    this->published_stats_.pwr_cycles = this->stats_.pwr_cycles;
+    this->pwr_cycles_sensor_->publish_state(static_cast<float>(this->stats_.pwr_cycles));
+  }
+  if (this->dir_cycles_sensor_ != nullptr && (force || this->stats_.dir_cycles != this->published_stats_.dir_cycles)) {
+    this->published_stats_.dir_cycles = this->stats_.dir_cycles;
+    this->dir_cycles_sensor_->publish_state(static_cast<float>(this->stats_.dir_cycles));
+  }
+  if (this->n1_cycles_sensor_ != nullptr && (force || this->stats_.n1_cycles != this->published_stats_.n1_cycles)) {
+    this->published_stats_.n1_cycles = this->stats_.n1_cycles;
+    this->n1_cycles_sensor_->publish_state(static_cast<float>(this->stats_.n1_cycles));
+  }
+  if (this->aux_cycles_sensor_ != nullptr && (force || this->stats_.aux_cycles != this->published_stats_.aux_cycles)) {
+    this->published_stats_.aux_cycles = this->stats_.aux_cycles;
+    this->aux_cycles_sensor_->publish_state(static_cast<float>(this->stats_.aux_cycles));
+  }
+#else
+  (void) force;
+  (void) now;
+#endif
+}
+
+void GateController::on_shutdown() {
+  const uint32_t now = millis();
+  this->update_uptime_(now);
+  if (this->stats_dirty_) this->save_stats_(now);
 }
 
 void GateController::loop() {
   const gate_fsm::Inputs in = this->read_inputs_();
   const uint32_t now = millis();
+  this->update_uptime_(now);
   this->logic_->tick(now, in);
   this->apply_outputs_(false);
   this->check_events_(now);
   this->publish_();
+  this->publish_stats_(false, now);
+  if (this->stats_dirty_ && this->idle() && now - this->stats_saved_at_ >= kStatsSaveIntervalMs) this->save_stats_(now);
 }
 
 void GateController::notify_(NotifyKind kind, const std::string &text) {
@@ -336,10 +426,22 @@ void GateController::dump_config() {
                 (unsigned) this->settings_.leaves);
   ESP_LOGCONFIG(TAG,
                 "  Open/close duration: %u/%u ms, pre-flash: %u ms, auto-close: %u ms\n"
-                "  Off before DIR: %u ms, DIR->L delay: %u ms, L->N delay: %u ms, lamp blink: %u ms",
+                "  Off before DIR: %u ms, DIR->L delay: %u ms, L->N delay: %u ms, lamp blink: %u ms\n"
+                "  Stats: uptime=%u s, cycles PWR=%u DIR=%u N1=%u AUX=%u",
                 (unsigned) this->cfg_.open_ms, (unsigned) this->cfg_.close_ms, (unsigned) this->cfg_.preflash_ms,
                 (unsigned) this->cfg_.auto_close_ms, (unsigned) this->cfg_.off_before_dir_ms,
-                (unsigned) this->cfg_.dir_to_l_ms, (unsigned) this->cfg_.l_to_n_ms, (unsigned) this->lamp_blink_ms_);
+                (unsigned) this->cfg_.dir_to_l_ms, (unsigned) this->cfg_.l_to_n_ms, (unsigned) this->lamp_blink_ms_,
+                (unsigned) this->stats_.uptime_s, (unsigned) this->stats_.pwr_cycles,
+                (unsigned) this->stats_.dir_cycles, (unsigned) this->stats_.n1_cycles,
+                (unsigned) this->stats_.aux_cycles);
+#ifdef USE_SENSOR
+  LOG_SENSOR("  ", "Uptime Total", this->uptime_sensor_);
+  LOG_SENSOR("  ", "Uptime Boot", this->boot_uptime_sensor_);
+  LOG_SENSOR("  ", "Relay PWR Cycles", this->pwr_cycles_sensor_);
+  LOG_SENSOR("  ", "Relay DIR Cycles", this->dir_cycles_sensor_);
+  LOG_SENSOR("  ", "Relay N1 Cycles", this->n1_cycles_sensor_);
+  LOG_SENSOR("  ", "Relay AUX Cycles", this->aux_cycles_sensor_);
+#endif
 }
 
 }  // namespace esphome::gate_controller

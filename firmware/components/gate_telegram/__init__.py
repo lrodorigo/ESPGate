@@ -42,6 +42,7 @@ async def to_code(config):
     verify = config[CONF_VERIFY_SSL]
     if verify:
         esp32.add_idf_sdkconfig_option("CONFIG_MBEDTLS_CERTIFICATE_BUNDLE", True)
+    esp32.add_idf_sdkconfig_option("CONFIG_MBEDTLS_DYNAMIC_BUFFER", True)
     esp32.add_idf_sdkconfig_option("CONFIG_ESP_TLS_INSECURE", not verify)
     esp32.add_idf_sdkconfig_option("CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY", not verify)
 

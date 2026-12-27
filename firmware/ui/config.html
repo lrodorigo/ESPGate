@@ -31,6 +31,8 @@ details.card[open] summary::after{content:"▴"}
 .led.on{color:var(--txt);border-color:#3b9eff66}
 .led.on i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
 .led.out.on i{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+.stat{background:#0f1419;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--mut)}
+.stat b{display:block;color:var(--txt);font-size:15px;margin-top:2px;font-variant-numeric:tabular-nums}
 .btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:14px}
 button{font:inherit;color:var(--txt);background:#212c3a;border:1px solid var(--line);border-radius:10px;padding:12px 8px;cursor:pointer}
 button:active{transform:scale(.97)}
@@ -121,6 +123,7 @@ button.primary{position:sticky;bottom:10px;z-index:5;box-shadow:0 4px 14px #0009
   <summary>Diagnostica</summary>
   <h3>Ingressi</h3><div class="grid" id="dIn"></div>
   <h3>Uscite</h3><div class="grid" id="dOut"></div>
+  <h3>Statistiche</h3><div class="grid" id="dStats"></div>
 </details>
 
 <form id="f" onsubmit="return save(event)" novalidate>
@@ -540,6 +543,14 @@ async function cmd(c){
   if(demo){toast("Demo: comando "+c);return}
   try{await fetch("/api/cmd?c="+c,{method:"POST"})}catch(x){toast("Errore di rete")}
 }
+function fmtUptime(s){
+  s=Math.max(0,Math.floor(s||0));
+  const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),sec=s%60;
+  if(d)return `${d}g ${h}h ${m}m`;
+  if(h)return `${h}h ${m}m`;
+  if(m)return `${m}m ${sec}s`;
+  return `${sec}s`;
+}
 function showStatus(s){
   window.lastStatus=s;
   $("#state").className="badge s-"+s.state;
@@ -556,6 +567,16 @@ function showStatus(s){
   $("#dIn").innerHTML=IN.map(([k,t])=>led("",[k,inNames[k]||t])).join("");
   const names=two?{n:"Neutro motore 1",aux:"Neutro motore 2"}:{};
   $("#dOut").innerHTML=OUT.map(([k,t])=>led("out",[k,names[k]||t])).join("");
+  const st=s.stats||{};
+  const statItems=[
+    ["Uptime totale",fmtUptime(st.uptime_s)],
+    ["Dall'ultimo avvio",fmtUptime(st.boot_uptime_s)],
+    ["Relè Fase",st.pwr??0],
+    ["Relè Direzione",st.dir??0],
+    [two?"Relè Neutro 1":"Relè Neutro",st.n1??0],
+    [two?"Relè Neutro 2":"Relè AUX",st.aux??0]
+  ];
+  $("#dStats").innerHTML=statItems.map(([t,v])=>`<div class="stat">${t}<b>${v}</b></div>`).join("");
   showWifi(s.wifi);
   if(s.version)$("#ver").textContent="v"+s.version;
 }
@@ -574,7 +595,7 @@ async function poll(){
     poll();setInterval(poll,1000);
   }catch(x){
     demo=true;$("#demo").classList.remove("hide");
-    showStatus({state:"closed",in:{lc:true},out:{},version:"demo"});
+    showStatus({state:"closed",in:{lc:true},out:{},stats:{uptime_s:0,boot_uptime_s:0,pwr:0,dir:0,n1:0,aux:0},version:"demo"});
   }
   fill(cfg);
 })();

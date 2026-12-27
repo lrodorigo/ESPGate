@@ -8,6 +8,7 @@
 #endif
 #include <cinttypes>
 #include <cmath>
+#include <memory>
 #include <string_view>
 
 #ifdef USE_WEBSERVER_AUTH
@@ -212,7 +213,9 @@ void GateUI::config_post_(AsyncWebServerRequest *request) {
     request->send(400, "text/plain", "richiesta non valida");
     return;
   }
-  Settings s = this->controller_->settings();
+  // Static, not on the small httpd stack: the single httpd task serves one request at a time.
+  static Settings s;
+  s = this->controller_->settings();
   const char *err = nullptr;
   if (!json::parse_json(body, [&](JsonObject o) {
         err = parse_settings(o, s);
@@ -226,8 +229,9 @@ void GateUI::config_post_(AsyncWebServerRequest *request) {
     return;
   }
   // Deferred: persisting to NVS and touching the state machine belong to the main loop.
-  this->defer([this, s]() {
-    if (const char *e = this->controller_->apply_settings(s)) ESP_LOGW(TAG, "settings rejected: %s", e);
+  auto next = std::make_shared<Settings>(s);
+  this->defer([this, next]() {
+    if (const char *e = this->controller_->apply_settings(*next)) ESP_LOGW(TAG, "settings rejected: %s", e);
   });
 #else
   ESP_LOGI(TAG, "config POST received (preview: not saved)");
@@ -337,6 +341,14 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
       out["dir"] = o.dir_open;
       out["lamp"] = o.lamp;
       out["aux"] = c->aux_active();  // the relay: AUX function, or the leaf 2 neutral with 2 leaves
+      const auto &st = c->stats();
+      JsonObject stats = root["stats"].to<JsonObject>();
+      stats["uptime_s"] = st.uptime_s;
+      stats["boot_uptime_s"] = c->boot_uptime_s();
+      stats["pwr"] = st.pwr_cycles;
+      stats["dir"] = st.dir_cycles;
+      stats["n1"] = st.n1_cycles;
+      stats["aux"] = st.aux_cycles;
       root["version"] = ESPHOME_PROJECT_VERSION;
       root["build"] = __DATE__ " " __TIME__;
 #else
@@ -356,16 +368,24 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
       out["dir"] = this->state_ == "opening";
       out["lamp"] = moving;
       out["aux"] = false;
+      JsonObject stats = root["stats"].to<JsonObject>();
+      stats["uptime_s"] = 0;
+      stats["boot_uptime_s"] = 0;
+      stats["pwr"] = 0;
+      stats["dir"] = 0;
+      stats["n1"] = 0;
+      stats["aux"] = 0;
       root["version"] = "preview";
 #endif
       JsonObject w = root["wifi"].to<JsonObject>();
       auto *wc = wifi::global_wifi_component;
       w["connected"] = wc->is_connected();
       if (wc->is_connected()) {
-        char ssid[wifi::SSID_BUFFER_SIZE];
+        static char ssid[wifi::SSID_BUFFER_SIZE];
         w["ssid"] = wc->wifi_ssid_to(ssid);
         w["rssi"] = wc->wifi_rssi();
-        char ip[network::IP_ADDRESS_BUFFER_SIZE] = "";
+        static char ip[network::IP_ADDRESS_BUFFER_SIZE];
+        ip[0] = '\0';
         const auto addrs = wc->wifi_sta_ip_addresses();
         if (addrs[0].is_set()) addrs[0].str_to(ip);
         w["ip"] = ip;
@@ -373,7 +393,7 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
       w["host"] = App.get_name().c_str();
       uint8_t m[6];
       esp_read_mac(m, ESP_MAC_WIFI_STA);
-      char mac[18];
+      static char mac[18];
       snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X", m[0], m[1], m[2], m[3], m[4], m[5]);
       w["mac"] = mac;
     });
@@ -414,7 +434,7 @@ void GateUI::handleRequest(AsyncWebServerRequest *request) {
         root["notify_state"] = false;
         root["not_closed_alert_min"] = 10;
 #endif
-        char ssid[wifi::SSID_BUFFER_SIZE];
+        static char ssid[wifi::SSID_BUFFER_SIZE];
         root["wifi_ssid"] = wifi::global_wifi_component->wifi_ssid_to(ssid);
         root["wifi_connected"] = wifi::global_wifi_component->is_connected();
         if (this->telegram_ != nullptr) {

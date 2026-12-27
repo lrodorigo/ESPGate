@@ -8,6 +8,7 @@
 #include "esphome/core/component.h"
 #include "esphome/core/preferences.h"
 
+#include <esp_http_client.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/semphr.h>
@@ -35,9 +36,9 @@ class GateTelegram : public Component {
 
   // Runtime settings (from the UI), persisted in NVS. An empty token keeps the stored one.
   void configure(bool enabled, const std::string &token, const std::string &chat_id);
-  bool enabled() const { return this->enabled_; }
-  bool has_token() const { return !this->token_.empty(); }
-  const std::string &chat_id() const { return this->chat_id_; }
+  bool enabled() const;
+  bool has_token() const;
+  std::string chat_id() const;
 
   // Forgets token and chat and stops polling Telegram.
   void reset();
@@ -54,9 +55,15 @@ class GateTelegram : public Component {
   uint32_t discovery(std::vector<Chat> &chats, std::string &error);
 
  protected:
+  struct HttpBuf {
+    std::string *out{nullptr};
+    bool overflow{false};
+  };
+  static esp_err_t on_http_event_(esp_http_client_event_t *e);
   static void task_main_(void *arg);
   void run_();
   int http_(const std::string &method, const std::string &url, const std::string &body, std::string &out);
+  void close_http_();
   void poll_(bool active);
   void post_message_(const char *text) { this->post_message_(this->t_chat_.c_str(), text); }
   void post_message_(const char *chat, const char *text);
@@ -85,7 +92,9 @@ class GateTelegram : public Component {
   std::string error_;
   std::vector<Trigger<std::string> *> triggers_;
   TaskHandle_t task_{nullptr};
-  uint32_t stack_check_at_{0}, stack_min_tg_{UINT32_MAX}, stack_min_httpd_{UINT32_MAX};
+  esp_http_client_handle_t http_client_{nullptr};
+  HttpBuf http_buf_;
+  uint32_t stack_check_at_{0}, stack_min_tg_{UINT32_MAX}, stack_min_httpd_{UINT32_MAX}, stack_min_loop_{UINT32_MAX};
   QueueHandle_t rx_{nullptr};  // task -> loop: command words
   QueueHandle_t tx_{nullptr};  // loop/others -> task: texts to send
 };

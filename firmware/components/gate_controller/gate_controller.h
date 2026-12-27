@@ -7,6 +7,9 @@
 #include "esphome/components/binary_sensor/binary_sensor.h"
 #include "esphome/components/cover/cover.h"
 #include "esphome/components/output/binary_output.h"
+#ifdef USE_SENSOR
+#include "esphome/components/sensor/sensor.h"
+#endif
 #include "esphome/core/preferences.h"
 
 #include "gate_logic.h"
@@ -16,8 +19,21 @@ namespace esphome::gate_controller {
 
 class GateController : public cover::Cover, public Component {
  public:
+  // Persistent lifetime counters (stored in NVS under "gate_stats", flushed periodically and on shutdown).
+  struct Stats {
+    static constexpr uint8_t kVersion = 1;
+    uint8_t version = kVersion;
+    uint8_t reserved[3]{};
+    uint32_t uptime_s = 0;
+    uint32_t pwr_cycles = 0;
+    uint32_t dir_cycles = 0;
+    uint32_t n1_cycles = 0;
+    uint32_t aux_cycles = 0;
+  };
+
   void setup() override;
   void loop() override;
+  void on_shutdown() override;
   void dump_config() override;
   float get_setup_priority() const override { return setup_priority::HARDWARE; }
   cover::CoverTraits get_traits() override;
@@ -48,9 +64,19 @@ class GateController : public cover::Cover, public Component {
     auto mode = static_cast<gate_fsm::PhotoMode>(m);
     (closing ? this->cfg_.photo_closing : this->cfg_.photo_opening)[cell] = mode;
   }
+#ifdef USE_SENSOR
+  void set_uptime_sensor(sensor::Sensor *s) { this->uptime_sensor_ = s; }
+  void set_boot_uptime_sensor(sensor::Sensor *s) { this->boot_uptime_sensor_ = s; }
+  void set_pwr_cycles_sensor(sensor::Sensor *s) { this->pwr_cycles_sensor_ = s; }
+  void set_dir_cycles_sensor(sensor::Sensor *s) { this->dir_cycles_sensor_ = s; }
+  void set_n1_cycles_sensor(sensor::Sensor *s) { this->n1_cycles_sensor_ = s; }
+  void set_aux_cycles_sensor(sensor::Sensor *s) { this->aux_cycles_sensor_ = s; }
+#endif
 
   // Runtime API (used by the web UI). Call from the main loop only: use defer() from other tasks.
   const gate_fsm::Settings &settings() const { return this->settings_; }
+  const Stats &stats() const { return this->stats_; }
+  uint32_t boot_uptime_s() const { return this->boot_uptime_s_; }
   // Validates, persists to NVS and applies. Returns nullptr, or the reason it was rejected.
   const char *apply_settings(const gate_fsm::Settings &s);
   void command(gate_fsm::Cmd c);
@@ -82,6 +108,9 @@ class GateController : public cover::Cover, public Component {
   gate_fsm::Inputs read_inputs_() const;
   void apply_outputs_(bool force);
   void apply_lamp_(bool force);
+  void update_uptime_(uint32_t now);
+  void save_stats_(uint32_t now);
+  void publish_stats_(bool force, uint32_t now);
   void publish_();
 
   output::BinaryOutput *pwr_{nullptr}, *dir_{nullptr}, *n_{nullptr}, *lamp_{nullptr}, *aux_{nullptr};
@@ -91,6 +120,22 @@ class GateController : public cover::Cover, public Component {
   gate_fsm::Config cfg_;  // YAML values; the UI settings are layered on top
   gate_fsm::Settings settings_;
   ESPPreferenceObject pref_;
+  Stats stats_;
+  Stats published_stats_;
+  ESPPreferenceObject stats_pref_;
+  uint32_t boot_uptime_s_{0};
+  uint32_t uptime_last_ms_{0};
+  uint32_t stats_saved_at_{0};
+  uint32_t uptime_pub_at_{0};
+  bool stats_dirty_{false};
+#ifdef USE_SENSOR
+  sensor::Sensor *uptime_sensor_{nullptr};
+  sensor::Sensor *boot_uptime_sensor_{nullptr};
+  sensor::Sensor *pwr_cycles_sensor_{nullptr};
+  sensor::Sensor *dir_cycles_sensor_{nullptr};
+  sensor::Sensor *n1_cycles_sensor_{nullptr};
+  sensor::Sensor *aux_cycles_sensor_{nullptr};
+#endif
   uint32_t rf_last_[4]{};
   uint8_t rf_seen_{0};
   bool aux_level_{false};
