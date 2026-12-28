@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESPGate v1.0 — Manuale dell'Installatore</title>
+<style>
+  :root {
+    --ink: #161c24;
+    --mut: #4b5868;
+    --line: #cfd8e3;
+    --bg: #f4f6f9;
+    --paper: #ffffff;
+    --acc: #145ea8;
+    --acc-bg: #eef5fc;
+    --danger: #b42318;
+    --danger-bg: #fef3f2;
+    --warn: #9a5b00;
+    --warn-bg: #fff8eb;
+    --ok: #137333;
+    --ok-bg: #edf7f0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .page {
+    max-width: 960px;
+    margin: 24px auto;
+    background: var(--paper);
+    padding: 36px 42px;
+    border-radius: 12px;
+    box-shadow: 0 2px 18px rgba(0,0,0,.07);
+  }
+  .langbar {
+    text-align: right;
+    font-size: 13px;
+    color: var(--mut);
+    margin: -14px 0 10px;
+  }
+  .langbar a { color: var(--acc); text-decoration: none; }
+  .langbar a:hover { text-decoration: underline; }
+  header.cover {
+    border-bottom: 3px solid var(--acc);
+    padding-bottom: 18px;
+    margin-bottom: 24px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+  }
+  header.cover h1 { margin: 0; font-size: 30px; color: var(--acc); letter-spacing: -.3px; }
+  header.cover .sub { margin: 4px 0 0; font-size: 16px; color: var(--mut); }
+  .meta { text-align: right; font-size: 13px; color: var(--mut); }
+  .meta b { color: var(--ink); }
+  .print-btn {
+    margin-top: 8px;
+    padding: 7px 14px;
+    background: var(--acc);
+    color: #fff;
+    border: 0;
+    border-radius: 6px;
+    font: 600 13px/1 inherit;
+    cursor: pointer;
+  }
+  h2 {
+    margin: 34px 0 12px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--line);
+    color: var(--acc);
+    font-size: 21px;
+    page-break-after: avoid;
+  }
+  h3 {
+    margin: 22px 0 8px;
+    font-size: 16.5px;
+    color: var(--ink);
+    page-break-after: avoid;
+  }
+  p { margin: 8px 0 10px; }
+  ul, ol { margin: 6px 0 12px; padding-left: 22px; }
+  li { margin-bottom: 5px; }
+  code, kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: #eef2f6;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: .92em;
+    color: #0e2a47;
+  }
+  .toc {
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 18px 0 24px;
+  }
+  .toc strong { display: block; margin-bottom: 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .6px; color: var(--mut); }
+  .toc ol { columns: 2; column-gap: 28px; margin: 0; }
+  .toc a { color: var(--acc); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+
+  .box {
+    border-radius: 8px;
+    padding: 13px 16px;
+    margin: 14px 0;
+    border-left: 5px solid var(--acc);
+    background: var(--acc-bg);
+    break-inside: avoid;
+  }
+  .box.danger { border-left-color: var(--danger); background: var(--danger-bg); }
+  .box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+  .box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+  .box-title { font-weight: 700; margin-bottom: 4px; display: block; }
+  .box.danger .box-title { color: var(--danger); }
+  .box.warn .box-title { color: var(--warn); }
+  .box.ok .box-title { color: var(--ok); }
+  .box .box-title { color: var(--acc); }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 18px;
+    font-size: 14px;
+    break-inside: avoid;
+  }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 8px 10px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #f1f5f9; font-weight: 700; color: #1e293b; }
+  tr:nth-child(even) td { background: #fafbfd; }
+
+  figure {
+    margin: 16px 0 20px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    text-align: center;
+    break-inside: avoid;
+  }
+  figure img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+    border-radius: 4px;
+  }
+  figure svg {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+  }
+  figcaption {
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--mut);
+    text-align: left;
+  }
+
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 12px 0;
+  }
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+    background: #fafbfd;
+    break-inside: avoid;
+  }
+  .card h4 { margin: 0 0 6px; font-size: 14.5px; color: var(--acc); }
+
+  .pill {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 700;
+    vertical-align: middle;
+  }
+  .pill.hv { background: #fde8e8; color: #9b1c1c; border: 1px solid #f8b4b4; }
+  .pill.lv { background: #e1effe; color: #1e429f; border: 1px solid #a4cafe; }
+  .pill.nc { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+  .pill.no { background: #def7ec; color: #03543f; border: 1px solid #84e1bc; }
+
+  .steps { counter-reset: st; list-style: none; padding-left: 0; }
+  .steps li {
+    counter-increment: st;
+    position: relative;
+    padding-left: 36px;
+    margin-bottom: 12px;
+  }
+  .steps li::before {
+    content: counter(st);
+    position: absolute;
+    left: 0; top: 1px;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--acc);
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    text-align: center;
+    line-height: 24px;
+  }
+
+  .badge-wire {
+    display: inline-block; width: 12px; height: 12px; border-radius: 2px;
+    vertical-align: -1px; margin-right: 4px; border: 1px solid rgba(0,0,0,.3);
+  }
+
+  @media (max-width: 720px) {
+    .page { padding: 20px 16px; margin: 0; border-radius: 0; }
+    .toc ol { columns: 1; }
+    .grid2 { grid-template-columns: 1fr; }
+    .meta { text-align: left; }
+  }
+  @media print {
+    body { background: #fff; font-size: 12.5px; line-height: 1.45; }
+    .page { box-shadow: none; margin: 0; padding: 0; max-width: none; border-radius: 0; }
+    .print-btn, .langbar { display: none; }
+    h2 { margin-top: 22px; font-size: 17px; }
+    h3 { font-size: 14px; }
+    .page-break { page-break-before: always; }
+    a { color: inherit; text-decoration: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="langbar"><strong>🇮🇹 Italiano</strong> · <a href="INSTALLER_MANUAL.html">🇬🇧 English</a></div>
+
+<header class="cover">
+  <div>
+    <h1>ESPGate v1.0 — Manuale dell'Installatore</h1>
+    <p class="sub">Guida pratica al montaggio, cablaggio, collaudo e configurazione da smartphone<br>per cancelli scorrevoli e a battente (1 o 2 ante) con motori monofase 230 V AC</p>
+  </div>
+  <div class="meta">
+    Scheda: <b>ESPGate v1.0</b><br>
+    Firmware: <b>v1.0.0</b><br>
+    Dimensioni: <b>150 × 111 mm</b><br>
+    <button class="print-btn" onclick="window.print()">Stampa / Salva PDF</button>
+  </div>
+</header>
+
+<div class="box danger">
+  <span class="box-title">ATTENZIONE — PERICOLO DI FOLGORAZIONE (230 V AC)</span>
+  <ul>
+    <li>La metà superiore della scheda (morsetti <code>J1</code>, <code>J2</code>, <code>J3</code>, fusibili <code>FH1</code> e <code>FH3</code>) lavora direttamente a <strong>230 V AC di rete</strong>. Prima di toccare fili, morsetti o fusibili, <strong>togli sempre corrente dall'interruttore magnetotermico/differenziale a monte</strong> e verifica con un cercafase o tester.</li>
+    <li><strong>Non collegare MAI la 230 V</strong> ai morsetti inferiori (<code>J5</code>, <code>J6</code>, <code>J7</code>, <code>J8</code>): sono circuiti isolati a <strong>24 V DC</strong>.</li>
+    <li>Installa sempre la scheda dentro una <strong>scatola stagna IP56/IP65</strong> (es. Gewiss GW44207) con pressacavi rivolti verso il basso e collega sempre la <strong>messa a terra (PE)</strong>.</li>
+    <li><strong>Prima di collegare il motore</strong>, prova sempre ingressi, finecorsa e verso di marcia usando i LED a bordo o due lampadine di prova (vedi Sezione 7).</li>
+  </ul>
+</div>
+
+<div class="box ok">
+  <span class="box-title">Funziona anche senza Wi-Fi e senza Internet</span>
+  ESPGate è una centrale autonoma a tutti gli effetti. Una volta configurata, <strong>pulsanti a muro, telecomandi 433 MHz, fotocellule, finecorsa, lampeggiante e chiusura automatica funzionano sempre</strong>, anche se in casa manca il Wi-Fi o Internet. Il telefono serve solo per impostare i parametri al posto dei vecchi trimmer e dip-switch (e, se vuoi, per collegare Home Assistant o Telegram).
+</div>
+
+<nav class="toc">
+  <strong>Indice rapido</strong>
+  <ol>
+    <li><a href="#sec1">Dati tecnici e fusibili</a></li>
+    <li><a href="#sec2">Mappa della scheda (vista dall'alto)</a></li>
+    <li><a href="#sec3">Montaggio meccanico e morsettiere</a></li>
+    <li><a href="#sec4">Cablaggio 230 V: 1 anta, 2 ante, lampeggiante e AUX</a></li>
+    <li><a href="#sec5">Cablaggio 24 V: fotocellule, finecorsa e pulsanti</a></li>
+    <li><a href="#sec6">Telecomandi radio 433,92 MHz (RADIO LEARN)</a></li>
+    <li><a href="#sec7">Prima accensione e collaudo in sicurezza</a></li>
+    <li><a href="#sec8">Accesso dal telefono (pagina di configurazione)</a></li>
+    <li><a href="#sec9">Guida completa alle impostazioni della pagina web</a></li>
+    <li><a href="#sec10">LED di stato, tasto ESP CONF e Reset</a></li>
+    <li><a href="#sec11">Risoluzione rapida dei problemi</a></li>
+  </ol>
+</nav>
+
+<!-- ====================================================================== -->
+<h2 id="sec1">1. Dati tecnici, carichi ammessi e fusibili</h2>
+
+<table>
+  <thead>
+    <tr><th style="width:32%">Caratteristica</th><th>Valore / Specifica</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Alimentazione di rete (<code>J1</code>)</td><td><strong>230 V AC, 50 Hz</strong> (L + N + PE). Proteggere a monte con magnetotermico/differenziale dedicato (es. 10 A, 30 mA).</td></tr>
+    <tr><td>Motori supportati (<code>J2</code> / <code>J3</code>)</td><td><strong>1 o 2 motori monofase 230 V AC</strong> con condensatore di spunto (apre/chiude).<br>Carico consigliato: max <strong>500 W</strong> singolo motore / <strong>700 W</strong> complessivi a 2 ante (corrente totale ≤ 3,5 A; relè interni 10 A NO / 3 A NC, protetti da <code>FH3</code>).</td></tr>
+    <tr><td>Uscita lampeggiante (<code>J3 LAMP</code>)</td><td><strong>230 V AC</strong> tramite relè a stato solido (SSR 0,9 A max). Usare lampeggiante LED o incandescenza <strong>max 40 W</strong> (fisso o con intermittenza interna).</td></tr>
+    <tr><td>Uscita <code>AUX</code> (<code>J3 COM–NO</code>)</td><td>Contatto pulito normalmente aperto (NA), libero da tensione.<br><strong>Con 1 anta:</strong> max 5 A @ 230 V AC (carico resistivo, es. luce di cortesia) oppure max 3 A @ 24 V DC (per elettroserratura 12/24 V mettere sempre un diodo di ricircolo o snubber sulla bobina).<br><strong>Con 2 ante:</strong> diventa il neutro del motore 2 (ponticellando esternamente <code>COM</code> con <code>N</code>).</td></tr>
+    <tr><td>Alimentazione accessori (<code>J5 +24V</code>)</td><td><strong>24 V DC</strong> isolata galvanicamente dalla rete. Corrente prelevabile per fotocellule/accessori: <strong>max 250 mA</strong> continui (alimentatore interno 10 W condiviso coi relè; protetta da <code>FH4</code>).</td></tr>
+    <tr><td>Ingressi di campo (<code>J6</code>, <code>J7</code>, <code>J8</code>)</td><td>6 ingressi a 24 V DC optoisolati, riferimento comune <code>C</code> = <code>0 V (-)</code>:<br>• <code>PHOTOC</code> (P1, P2) e <code>LIMIT SW</code> (L1, L2): contatti <span class="pill nc">NC</span> (Normalmente Chiusi, sicurezza positiva).<br>• <code>BUTTONS</code> (B1, B2): contatti <span class="pill no">NO</span> (Normalmente Aperti, pulsanti a chiusura).</td></tr>
+    <tr><td>Ricevitore radio a bordo</td><td>Modulo supereterodina <strong>RC-RHCS-4CH</strong> a <strong>433,92 MHz</strong>, 4 canali indipendenti. Supporta telecomandi <strong>KEELOQ (HCS301)</strong> e <strong>Learning Code (EV1527 / RT1530)</strong>, fino a <strong>20 telecomandi</strong>. Connettore antenna <code>SMA</code> (<code>ANT1</code>).</td></tr>
+    <tr><td>Dimensioni e contenitore</td><td>PCB <strong>150 × 111 mm</strong>, 4 fori di fissaggio M4 (interasse <strong>138 × 100 mm</strong>). Entra nella scatola stagna <strong>Gewiss GW44207</strong> (190 × 140 × 70 mm, IP56).</td></tr>
+  </tbody>
+</table>
+
+<h3>Fusibili a bordo (cilindrici 5 × 20 mm)</h3>
+<table>
+  <thead>
+    <tr><th>Sigla</th><th>Posizione sulla scheda</th><th>Valore</th><th>Cosa protegge</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>FH1</code></td><td>In alto a sinistra, sotto <code>J1 AC IN</code></td><td><strong>500 mA</strong> (T, ritardato)</td><td>Alimentatori interni della scheda (logica e 24 V)</td></tr>
+    <tr><td><code>FH3</code></td><td>Lato sinistro, al centro</td><td><strong>5 A</strong> (T, ritardato)*</td><td>Fase 230 V di motori e lampeggiante</td></tr>
+    <tr><td><code>FH4</code></td><td>In basso al centro, sopra <code>J5 +24V</code></td><td><strong>500 mA</strong> (F o T)</td><td>Uscita <code>+24V INPUTS</code> verso fotocellule e ingressi</td></tr>
+  </tbody>
+</table>
+<p style="font-size:13px;color:var(--mut);margin-top:-10px">* Su motori piccoli si può montare su <code>FH3</code> anche un fusibile di taglia inferiore adeguato alla targa del motore (es. 3,15 A T). Non montare MAI fusibili superiori a 5 A o ponticelli al posto del fusibile.</p>
+
+<!-- ====================================================================== -->
+<h2 id="sec2" class="page-break">2. Mappa della scheda (vista dall'alto)</h2>
+
+<p>La scheda è divisa nettamente in due zone separate da fresature di isolamento nel circuito stampato: <strong>in alto la 230 V AC</strong>, <strong>in basso i 24 V DC</strong>. A destra si trovano il modulo Wi-Fi, il ricevitore radio, i pulsanti di servizio e i LED di controllo.</p>
+
+<figure>
+  <img src="pcb-top.png" alt="Vista dall'alto della scheda ESPGate v1.0">
+  <figcaption>
+    <strong>Vista dall'alto reale di ESPGate v1.0 (quote in mm):</strong><br>
+    • <strong>Bordo superiore <span class="pill hv">230 V AC</span></strong> (da sinistra a destra): <code>J1 AC IN</code> (L, N, PE) · <code>J2 MOTOR 1</code> (PE, NM, DIR1, DIR2) · <code>J3 OUT/AUX</code> (N, LAMP, COM, NO).<br>
+    • <strong>Bordo inferiore <span class="pill lv">24 V DC</span></strong> (da sinistra a destra): <code>J5 +24V INPUTS</code> (-, -, +24, +24) · <code>J6 PHOTOC</code> (C, 1, 2) · <code>J7 LIMIT SW</code> (C, 1, 2) · <code>J8 BUTTONS</code> (C, 1, 2).<br>
+    • <strong>Centro:</strong> 5 LED rossi delle uscite (<code>MOT DIR</code>, <code>LAMP</code>, <code>AUX</code>, <code>MOTOR L PWR</code>, <code>MOTOR N PWR</code>) e fusibile <code>FH4</code>.<br>
+    • <strong>Destra:</strong> connettore antenna <code>ANT1</code>, tasti <code>RADIO LEARN</code> e <code>ESP CONF</code>, tasti di servizio <code>FLASH</code>/<code>RESET</code>, LED verde <code>STATUS</code> in alto a destra e barra dei 6 <code>Input LED</code> (<code>P1 P2 LS1 LS2 B1 B2</code>) in basso a destra.
+  </figcaption>
+</figure>
+
+<!-- ====================================================================== -->
+<h2 id="sec3">3. Montaggio meccanico e panoramica morsettiere</h2>
+
+<div class="grid2">
+  <div class="card">
+    <h4>Fissaggio nella scatola stagna</h4>
+    <ul>
+      <li>Fissa la scheda sui 4 fori d'angolo con viti <strong>M4</strong> usando distanziali isolanti (o la piastra adattatrice per scatola <strong>Gewiss GW44207</strong>).</li>
+      <li>Tieni sempre <strong>separati i cavi 230 V</strong> (che entrano dall'alto/sinistra) dai <strong>cavi 24 V</strong> di fotocellule, finecorsa e pulsanti (che entrano dal basso).</li>
+      <li>Collega un'antenna esterna 433,92 MHz al connettore <code>ANT1</code> (SMA) se usi telecomandi. Non chiudere la scheda in un contenitore metallico (bloccherebbe sia il Wi-Fi sia i telecomandi!).</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Regola d'oro per i colori dei fili (CEI)</h4>
+    <ul>
+      <li><span class="badge-wire" style="background:#7c4a1e"></span><strong>Marrone / Nero / Grigio:</strong> Fase 230 V (<code>L</code>, <code>DIR1</code>, <code>DIR2</code>, <code>LAMP</code>)</li>
+      <li><span class="badge-wire" style="background:#1e6bd6"></span><strong>Blu:</strong> Neutro 230 V (<code>N</code>, <code>NM</code>)</li>
+      <li><span class="badge-wire" style="background:repeating-linear-gradient(45deg,#facc15,#facc15 4px,#16a34a 4px,#16a34a 8px)"></span><strong>Giallo-Verde:</strong> Terra (<code>PE</code>)</li>
+      <li><span class="badge-wire" style="background:#dc2626"></span><strong>Rosso:</strong> <code>+24 V DC</code> (alimentazione fotocellule)</li>
+      <li><span class="badge-wire" style="background:#111827"></span><strong>Nero / Bianco:</strong> <code>0 V / C</code> e segnali di ingresso 24 V</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Tabella completa dei morsetti</h3>
+<table>
+  <thead>
+    <tr><th>Morsettiera</th><th>Zona</th><th>Morsetti (da sx a dx)</th><th>Funzione</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>J1 — AC IN</code></td><td><span class="pill hv">230 V</span></td><td><code>L</code> · <code>N</code> · <code>PE</code></td><td>Ingresso alimentazione di rete 230 V AC 50 Hz e terra impianto.</td></tr>
+    <tr><td><code>J2 — MOTOR 1</code></td><td><span class="pill hv">230 V</span></td><td><code>PE</code> · <code>NM</code> · <code>DIR1</code> · <code>DIR2</code></td><td>Terra motore, <strong>Neutro commutato motore 1</strong> (<code>NM</code>), fase marcia 1 (<code>DIR1</code>) e fase marcia 2 (<code>DIR2</code>).</td></tr>
+    <tr><td><code>J3 — OUT / AUX</code></td><td><span class="pill hv">230 V</span></td><td><code>N</code> · <code>LAMP</code> · <code>COM</code> · <code>NO</code></td><td><code>N</code> = neutro diretto per lampeggiante (o ponticello 2 ante); <code>LAMP</code> = fase lampeggiante; <code>COM</code>–<code>NO</code> = contatto pulito relè <code>AUX</code> (oppure neutro motore 2 in modalità 2 ante).</td></tr>
+    <tr><td><code>J5 — +24V INPUTS</code></td><td><span class="pill lv">24 V</span></td><td><code>-</code> · <code>-</code> · <code>+24</code> · <code>+24</code></td><td>Alimentazione 24 V DC isolata per fotocellule (TX e RX) o accessori (max 250 mA).</td></tr>
+    <tr><td><code>J6 — PHOTOC</code></td><td><span class="pill lv">24 V</span></td><td><code>C</code> · <code>1</code> · <code>2</code></td><td>Ingressi Fotocellula 1 e 2. Contatti puliti <span class="pill nc">NC</span> tra <code>C</code> e <code>1</code> / <code>2</code>.</td></tr>
+    <tr><td><code>J7 — LIMIT SW</code></td><td><span class="pill lv">24 V</span></td><td><code>C</code> · <code>1</code> · <code>2</code></td><td>Ingressi Finecorsa 1 e 2. Contatti puliti <span class="pill nc">NC</span> tra <code>C</code> e <code>1</code> / <code>2</code>.</td></tr>
+    <tr><td><code>J8 — BUTTONS</code></td><td><span class="pill lv">24 V</span></td><td><code>C</code> · <code>1</code> · <code>2</code></td><td>Ingressi Pulsanti a muro B1 e B2. Contatti puliti <span class="pill no">NO</span> tra <code>C</code> e <code>1</code> / <code>2</code>.</td></tr>
+  </tbody>
+</table>
+
+<!-- ====================================================================== -->
+<h2 id="sec4" class="page-break">4. Cablaggio 230 V: Motori, Lampeggiante e AUX</h2>
+
+<div class="box warn">
+  <span class="box-title">Dove va il condensatore di spunto del motore?</span>
+  Nei motori monofase per cancelli a 230 V il <strong>condensatore di spunto NON si toglie</strong>: resta sempre collegato <strong>tra i due fili di marcia (<code>DIR1</code> e <code>DIR2</code>)</strong>, come su qualsiasi centrale tradizionale! Se dimentichi il condensatore il motore ronza e non parte.
+</div>
+
+<h3>4.1 Cancello a 1 anta (scorrevole o singolo battente) + Lampeggiante</h3>
+<p>Collega la rete 230 V su <code>J1</code>, il motore su <code>J2</code> e il lampeggiante tra <code>N</code> e <code>LAMP</code> di <code>J3</code>. I morsetti <code>COM</code> e <code>NO</code> di <code>J3</code> restano liberi per l'uscita <code>AUX</code> (vedi Sezione 4.3).</p>
+
+<figure>
+  <svg viewBox="0 0 880 355" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif">
+    <rect x="0" y="0" width="880" height="355" fill="#ffffff"/>
+    <!-- PCB top bar -->
+    <rect x="20" y="16" width="840" height="86" rx="8" fill="#eaf2ea" stroke="#3b6e3b" stroke-width="2"/>
+    <text x="34" y="34" font-size="12" font-weight="bold" fill="#255025">SCHEDA ESPGATE — LATO SUPERIORE (230 V AC)</text>
+
+    <!-- J1 -->
+    <rect x="40" y="42" width="150" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="115" y="57" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">J1 — AC IN</text>
+    <circle cx="65" cy="74" r="9" fill="#fff" stroke="#14532d"/><text x="65" y="78" text-anchor="middle" font-size="10" font-weight="bold">L</text>
+    <circle cx="115" cy="74" r="9" fill="#fff" stroke="#14532d"/><text x="115" y="78" text-anchor="middle" font-size="10" font-weight="bold">N</text>
+    <circle cx="165" cy="74" r="9" fill="#fff" stroke="#14532d"/><text x="165" y="78" text-anchor="middle" font-size="9" font-weight="bold">PE</text>
+
+    <!-- J2 -->
+    <rect x="235" y="42" width="230" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="350" y="56" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">J2 — MOTOR 1</text>
+    <circle cx="265" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="265" y="77.5" text-anchor="middle" font-size="8.5" font-weight="bold">PE</text>
+    <circle cx="320" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="320" y="77.5" text-anchor="middle" font-size="8.5" font-weight="bold">NM</text>
+    <circle cx="380" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="380" y="77.5" text-anchor="middle" font-size="8" font-weight="bold">DIR1</text>
+    <circle cx="435" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="435" y="77.5" text-anchor="middle" font-size="8" font-weight="bold">DIR2</text>
+
+    <!-- J3 -->
+    <rect x="520" y="42" width="250" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="645" y="56" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">J3 — OUT / AUX</text>
+    <circle cx="555" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="555" y="77.5" text-anchor="middle" font-size="9.5" font-weight="bold">N</text>
+    <circle cx="615" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="615" y="77" text-anchor="middle" font-size="7" font-weight="bold">LAMP</text>
+    <circle cx="675" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="675" y="77" text-anchor="middle" font-size="7" font-weight="bold">COM</text>
+    <circle cx="735" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="735" y="77.5" text-anchor="middle" font-size="8.5" font-weight="bold">NO</text>
+
+    <!-- Wires J1 -> Rete -->
+    <line x1="65" y1="83" x2="65" y2="235" stroke="#8b4513" stroke-width="3.5"/>
+    <line x1="115" y1="83" x2="115" y2="235" stroke="#1d6fd6" stroke-width="3.5"/>
+    <line x1="165" y1="83" x2="165" y2="235" stroke="#16a34a" stroke-width="3.5" stroke-dasharray="7,4"/>
+    <rect x="35" y="235" width="160" height="86" rx="8" fill="#fef3f2" stroke="#b42318" stroke-width="1.8"/>
+    <text x="115" y="258" text-anchor="middle" font-size="13" font-weight="bold" fill="#9b1c1c">RETE 230 V AC</text>
+    <text x="115" y="276" text-anchor="middle" font-size="11" fill="#4b5563">50 Hz da quadro</text>
+    <text x="115" y="292" text-anchor="middle" font-size="11" fill="#4b5563">(magnetotermico 10 A</text>
+    <text x="115" y="307" text-anchor="middle" font-size="11" fill="#4b5563">+ differenziale 30 mA)</text>
+
+    <!-- Wires J2 -> Motore 1 + Condensatore -->
+    <line x1="265" y1="83" x2="265" y2="235" stroke="#16a34a" stroke-width="3.5" stroke-dasharray="7,4"/>
+    <line x1="320" y1="83" x2="320" y2="235" stroke="#1d6fd6" stroke-width="3.5"/>
+    <line x1="380" y1="83" x2="380" y2="235" stroke="#8b4513" stroke-width="3.5"/>
+    <line x1="435" y1="83" x2="435" y2="235" stroke="#1f2937" stroke-width="3.5"/>
+
+    <!-- Capacitor between DIR1 & DIR2 -->
+    <line x1="380" y1="162" x2="401" y2="162" stroke="#b45309" stroke-width="2.5"/>
+    <line x1="414" y1="162" x2="435" y2="162" stroke="#b45309" stroke-width="2.5"/>
+    <line x1="401" y1="147" x2="401" y2="177" stroke="#b45309" stroke-width="3"/>
+    <line x1="414" y1="147" x2="414" y2="177" stroke="#b45309" stroke-width="3"/>
+    <circle cx="380" cy="162" r="4" fill="#8b4513"/>
+    <circle cx="435" cy="162" r="4" fill="#1f2937"/>
+    <rect x="364" y="182" width="90" height="22" rx="4" fill="#fffbeb" stroke="#d97706"/>
+    <text x="409" y="197" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#92400e">Condensatore</text>
+
+    <!-- Motor 1 box -->
+    <rect x="240" y="235" width="220" height="86" rx="8" fill="#f8fafc" stroke="#145ea8" stroke-width="2"/>
+    <text x="350" y="258" text-anchor="middle" font-size="13" font-weight="bold" fill="#145ea8">MOTORE 1 (230 V AC)</text>
+    <text x="265" y="276" text-anchor="middle" font-size="10" fill="#15803d" font-weight="bold">PE</text>
+    <text x="320" y="276" text-anchor="middle" font-size="10" fill="#1d6fd6" font-weight="bold">Comune</text>
+    <text x="380" y="276" text-anchor="middle" font-size="10" fill="#8b4513" font-weight="bold">Marcia 1</text>
+    <text x="435" y="276" text-anchor="middle" font-size="10" fill="#1f2937" font-weight="bold">Marcia 2</text>
+    <text x="350" y="302" text-anchor="middle" font-size="10.5" fill="#4b5563">Se il verso è invertito si cambia da App</text>
+    <text x="350" y="315" text-anchor="middle" font-size="10.5" fill="#4b5563">(non serve invertire DIR1 e DIR2)</text>
+
+    <!-- Wires J3 -> Lampeggiante -->
+    <line x1="555" y1="83" x2="555" y2="235" stroke="#1d6fd6" stroke-width="3.5"/>
+    <line x1="615" y1="83" x2="615" y2="235" stroke="#d97706" stroke-width="3.5"/>
+    <rect x="520" y="235" width="130" height="86" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+    <text x="585" y="261" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#92400e">LAMPEGGIANTE</text>
+    <text x="585" y="279" text-anchor="middle" font-size="11" fill="#4b5563">230 V AC</text>
+    <text x="585" y="295" text-anchor="middle" font-size="10.5" fill="#4b5563">max 40 W (SSR)</text>
+    <text x="585" y="311" text-anchor="middle" font-size="10" fill="#4b5563">fisso o lampeggiante</text>
+
+    <!-- AUX free note -->
+    <line x1="675" y1="83" x2="675" y2="235" stroke="#64748b" stroke-width="2.5" stroke-dasharray="4,4"/>
+    <line x1="735" y1="83" x2="735" y2="235" stroke="#64748b" stroke-width="2.5" stroke-dasharray="4,4"/>
+    <rect x="665" y="235" width="190" height="86" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+    <text x="760" y="259" text-anchor="middle" font-size="12" font-weight="bold" fill="#334155">AUX (CONTATTO PULITO)</text>
+    <text x="760" y="278" text-anchor="middle" font-size="10.5" fill="#475569">Libero da tensione (NA)</text>
+    <text x="760" y="294" text-anchor="middle" font-size="10.5" fill="#475569">Luce cortesia / Serratura /</text>
+    <text x="760" y="309" text-anchor="middle" font-size="10.5" fill="#475569">Manuale (vedi § 4.3)</text>
+  </svg>
+  <figcaption><strong>Schema 1 — Cancello a 1 anta:</strong> il neutro del motore va <strong>sempre</strong> su <code>NM</code> di <code>J2</code> (mai sul neutro diretto <code>N</code>!), perché è l'unico relè protetto dagli snubber che interrompe la corrente sotto carico.</figcaption>
+</figure>
+
+<h3>4.2 Cancello a 2 ante (doppia anta)</h3>
+<p>In modalità <strong>2 ante</strong> il relè <code>AUX</code> diventa il neutro dedicato del <strong>Motore 2</strong> (l'uscita AUX non è quindi più utilizzabile per luce/serratura). Le due fasi <code>DIR1</code> e <code>DIR2</code> vanno in parallelo ai due motori, mentre i due neutri restano separati (<code>NM</code> per l'anta 1, <code>NO</code> per l'anta 2).</p>
+
+<div class="box danger">
+  <span class="box-title">PONTICELLO OBBLIGATORIO A 2 ANTE: <code>N</code> → <code>COM</code> su <code>J3</code></span>
+  Su <code>J3</code> collega un ponticello di cavo blu (sezione 1,5 mm²) tra il morsetto <strong><code>N</code></strong> e il morsetto <strong><code>COM</code></strong> (AUX COM). Senza questo ponticello il Motore 2 non riceve il neutro e non si muoverà mai!
+</div>
+
+<figure>
+  <svg viewBox="0 0 880 390" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif">
+    <rect x="0" y="0" width="880" height="390" fill="#ffffff"/>
+    <!-- PCB top bar -->
+    <rect x="20" y="14" width="840" height="86" rx="8" fill="#eaf2ea" stroke="#3b6e3b" stroke-width="2"/>
+    <text x="34" y="32" font-size="12" font-weight="bold" fill="#255025">SCHEDA ESPGATE — MODALITÀ 2 ANTE (J2 + J3)</text>
+
+    <!-- J2 -->
+    <rect x="45" y="40" width="260" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="175" y="54" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">J2 — MOTOR 1 (ANTA 1)</text>
+    <circle cx="80" cy="72" r="11" fill="#fff" stroke="#14532d"/><text x="80" y="75.5" text-anchor="middle" font-size="8.5" font-weight="bold">PE</text>
+    <circle cx="145" cy="72" r="11" fill="#fff" stroke="#14532d"/><text x="145" y="75.5" text-anchor="middle" font-size="8.5" font-weight="bold">NM</text>
+    <circle cx="215" cy="72" r="11" fill="#fff" stroke="#14532d"/><text x="215" y="75.5" text-anchor="middle" font-size="8" font-weight="bold">DIR1</text>
+    <circle cx="275" cy="72" r="11" fill="#fff" stroke="#14532d"/><text x="275" y="75.5" text-anchor="middle" font-size="8" font-weight="bold">DIR2</text>
+
+    <!-- J3 -->
+    <rect x="405" y="40" width="290" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="550" y="54" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">J3 — OUT / AUX (= NEUTRO ANTA 2)</text>
+    <circle cx="445" cy="72" r="11" fill="#fff" stroke="#14532d"/><text x="445" y="75.5" text-anchor="middle" font-size="9.5" font-weight="bold">N</text>
+    <circle cx="515" cy="72" r="11" fill="#fff" stroke="#14532d"/><text x="515" y="75" text-anchor="middle" font-size="7" font-weight="bold">LAMP</text>
+    <circle cx="585" cy="72" r="11" fill="#fff" stroke="#14532d"/><text x="585" y="75" text-anchor="middle" font-size="7" font-weight="bold">COM</text>
+    <circle cx="655" cy="72" r="11" fill="#fff" stroke="#14532d"/><text x="655" y="75.5" text-anchor="middle" font-size="8.5" font-weight="bold">NO</text>
+
+    <!-- Lampeggiante wires drawn FIRST so LAMP passes cleanly BEHIND the N-COM jumper -->
+    <path d="M 515 83 L 515 148 L 800 148 L 800 185" fill="none" stroke="#d97706" stroke-width="2.5"/>
+    <path d="M 445 118 L 445 162 L 740 162 L 740 185" fill="none" stroke="#1d6fd6" stroke-width="2.5"/>
+
+    <!-- Mandatory jumper N -> COM drawn ON TOP (in front of LAMP wire) -->
+    <path d="M 445 83 L 445 118 L 585 118 L 585 83" fill="none" stroke="#ffffff" stroke-width="8"/>
+    <path d="M 445 83 L 445 118 L 585 118 L 585 83" fill="none" stroke="#1d6fd6" stroke-width="4.5"/>
+    <circle cx="445" cy="118" r="3.5" fill="#1d6fd6"/>
+    <rect x="451" y="106" width="128" height="24" rx="5" fill="#fef3f2" stroke="#b42318" stroke-width="1.6"/>
+    <text x="515" y="122" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#b42318">PONTICELLO N–COM</text>
+
+    <rect x="705" y="185" width="150" height="62" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+    <text x="780" y="211" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#92400e">LAMPEGGIANTE</text>
+    <text x="780" y="229" text-anchor="middle" font-size="10.5" fill="#4b5563">230 V AC (N + LAMP)</text>
+
+    <!-- Motor 1 wires -->
+    <line x1="80" y1="81" x2="80" y2="270" stroke="#16a34a" stroke-width="3" stroke-dasharray="7,4"/>
+    <line x1="145" y1="81" x2="145" y2="270" stroke="#1d6fd6" stroke-width="3.5"/>
+    <line x1="215" y1="81" x2="215" y2="270" stroke="#8b4513" stroke-width="3.5"/>
+    <line x1="275" y1="81" x2="275" y2="270" stroke="#1f2937" stroke-width="3.5"/>
+
+    <!-- Cap M1 -->
+    <line x1="215" y1="226" x2="238" y2="226" stroke="#b45309" stroke-width="2"/>
+    <line x1="250" y1="226" x2="275" y2="226" stroke="#b45309" stroke-width="2"/>
+    <line x1="238" y1="216" x2="238" y2="236" stroke="#b45309" stroke-width="2.8"/>
+    <line x1="250" y1="216" x2="250" y2="236" stroke="#b45309" stroke-width="2.8"/>
+    <text x="245" y="250" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#92400e">Cond. M1</text>
+
+    <!-- Branch DIR1 & DIR2 to Motor 2 -->
+    <circle cx="215" cy="175" r="4.5" fill="#8b4513"/>
+    <path d="M 215 175 L 510 175 L 510 270" fill="none" stroke="#8b4513" stroke-width="3.5"/>
+    <circle cx="275" cy="195" r="4.5" fill="#1f2937"/>
+    <path d="M 275 195 L 575 195 L 575 270" fill="none" stroke="#1f2937" stroke-width="3.5"/>
+    <!-- PE branch to M2 -->
+    <circle cx="80" cy="155" r="4" fill="#16a34a"/>
+    <path d="M 80 155 L 385 155 L 385 270" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="7,4"/>
+    <!-- Neutral M2 from AUX NO -->
+    <path d="M 655 81 L 655 215 L 445 215 L 445 270" fill="none" stroke="#1d6fd6" stroke-width="3.5"/>
+
+    <!-- Cap M2 -->
+    <line x1="510" y1="235" x2="536" y2="235" stroke="#b45309" stroke-width="2"/>
+    <line x1="548" y1="235" x2="575" y2="235" stroke="#b45309" stroke-width="2"/>
+    <line x1="536" y1="225" x2="536" y2="245" stroke="#b45309" stroke-width="2.8"/>
+    <line x1="548" y1="225" x2="548" y2="245" stroke="#b45309" stroke-width="2.8"/>
+    <text x="542" y="259" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#92400e">Cond. M2</text>
+
+    <!-- Motor 1 box -->
+    <rect x="55" y="270" width="245" height="92" rx="8" fill="#f8fafc" stroke="#145ea8" stroke-width="2"/>
+    <text x="177" y="293" text-anchor="middle" font-size="13" font-weight="bold" fill="#145ea8">MOTORE 1 — ANTA 1</text>
+    <text x="177" y="311" text-anchor="middle" font-size="10.5" fill="#334155">(Quella che apre per PRIMA</text>
+    <text x="177" y="326" text-anchor="middle" font-size="10.5" fill="#334155">e si apre in modalità Pedonale)</text>
+    <text x="177" y="348" text-anchor="middle" font-size="10" fill="#1d6fd6" font-weight="bold">PE · Neutro da J2 NM · DIR1 · DIR2</text>
+
+    <!-- Motor 2 box -->
+    <rect x="360" y="270" width="250" height="92" rx="8" fill="#f8fafc" stroke="#145ea8" stroke-width="2"/>
+    <text x="485" y="293" text-anchor="middle" font-size="13" font-weight="bold" fill="#145ea8">MOTORE 2 — ANTA 2</text>
+    <text x="485" y="311" text-anchor="middle" font-size="10.5" fill="#334155">(Quella che chiude per PRIMA</text>
+    <text x="485" y="326" text-anchor="middle" font-size="10.5" fill="#334155">e parte in ritardo in apertura)</text>
+    <text x="485" y="348" text-anchor="middle" font-size="10" fill="#1d6fd6" font-weight="bold">PE · Neutro da J3 NO · DIR1 · DIR2</text>
+
+    <!-- Note box -->
+    <rect x="640" y="270" width="220" height="92" rx="8" fill="#fff8eb" stroke="#d97706" stroke-width="1.5"/>
+    <text x="750" y="291" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#92400e">Se un'anta gira al contrario</text>
+    <text x="750" y="310" text-anchor="middle" font-size="10.5" fill="#4b5563">• Se girano al contrario ENTRAMBE:</text>
+    <text x="750" y="324" text-anchor="middle" font-size="10.5" fill="#4b5563">cambia "Uscite DIR" da pagina web.</text>
+    <text x="750" y="341" text-anchor="middle" font-size="10.5" fill="#4b5563">• Se gira al contrario UNA SOLA:</text>
+    <text x="750" y="355" text-anchor="middle" font-size="10.5" fill="#4b5563">inverti DIR1 e DIR2 solo su quel motore.</text>
+  </svg>
+  <figcaption><strong>Schema 2 — Cancello a 2 ante:</strong> ricorda di selezionare <strong>2 ante</strong> nella pagina web (scheda <em>Tipologia e Cablaggio</em>) e di verificare il battente di sovrapposizione (Anta 1 = apre prima / chiude dopo; Anta 2 = apre dopo / chiude prima).</figcaption>
+</figure>
+
+<h3>4.3 Uso del contatto pulito AUX (solo con 1 anta)</h3>
+<p>I morsetti <code>COM</code> e <code>NO</code> di <code>J3</code> sono un <strong>interruttore pulito</strong> (non esce alcuna tensione finché non la porti tu su <code>COM</code>). Puoi usarlo in tre modi (da scegliere nella pagina web, scheda <em>Ingressi → Uscita AUX</em>):</p>
+
+<figure>
+  <svg viewBox="0 0 880 205" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif">
+    <rect x="0" y="0" width="880" height="205" fill="#fff"/>
+    <!-- Case A: Courtesy Light 230V -->
+    <rect x="12" y="10" width="275" height="184" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="150" y="32" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#145ea8">A) Luce di cortesia 230 V</text>
+    <rect x="34" y="46" width="230" height="32" rx="4" fill="#16a34a"/>
+    <text x="72" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">J1: L</text>
+    <text x="132" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">J3: N</text>
+    <text x="188" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">COM</text>
+    <text x="238" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">NO</text>
+    <path d="M 72 78 L 72 104 L 188 104 L 188 78" fill="none" stroke="#8b4513" stroke-width="3"/>
+    <path d="M 132 78 L 132 145 L 170 145" fill="none" stroke="#1d6fd6" stroke-width="3"/>
+    <path d="M 238 78 L 238 145 L 208 145" fill="none" stroke="#8b4513" stroke-width="3"/>
+    <circle cx="189" cy="145" r="18" fill="#fef08a" stroke="#ca8a04" stroke-width="2"/>
+    <text x="189" y="149" text-anchor="middle" font-size="10" font-weight="bold" fill="#854d0e">LUCE</text>
+    <text x="150" y="182" text-anchor="middle" font-size="10.5" fill="#475569">Porta Fase L su COM; luce tra NO e N</text>
+
+    <!-- Case B: Electric Lock 12/24V -->
+    <rect x="302" y="10" width="286" height="184" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="445" y="32" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#145ea8">B) Elettroserratura 12/24 V</text>
+    <rect x="360" y="46" width="165" height="32" rx="4" fill="#16a34a"/>
+    <text x="405" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">J3: COM</text>
+    <text x="485" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">J3: NO</text>
+    <rect x="318" y="118" width="90" height="44" rx="5" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+    <text x="363" y="138" text-anchor="middle" font-size="10" font-weight="bold" fill="#0369a1">Trasform.</text>
+    <text x="363" y="152" text-anchor="middle" font-size="10" fill="#0369a1">12 V AC/DC</text>
+    <rect x="466" y="118" width="106" height="44" rx="5" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
+    <text x="519" y="138" text-anchor="middle" font-size="10" font-weight="bold" fill="#9a3412">Serratura</text>
+    <text x="519" y="152" text-anchor="middle" font-size="9.5" fill="#9a3412">(+ diodo/snubber)</text>
+    <path d="M 363 118 L 363 96 L 405 96 L 405 78" fill="none" stroke="#dc2626" stroke-width="2.5"/>
+    <path d="M 485 78 L 485 96 L 519 96 L 519 118" fill="none" stroke="#dc2626" stroke-width="2.5"/>
+    <line x1="408" y1="145" x2="466" y2="145" stroke="#111827" stroke-width="2.5"/>
+    <text x="445" y="182" text-anchor="middle" font-size="10.5" fill="#475569">Usa un trasformatore dedicato per la serratura</text>
+
+    <!-- Case C: Manual / Dry contact -->
+    <rect x="603" y="10" width="265" height="184" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="735" y="32" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#145ea8">C) Manuale / Contatto pulito</text>
+    <rect x="655" y="46" width="160" height="32" rx="4" fill="#16a34a"/>
+    <text x="698" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">J3: COM</text>
+    <text x="772" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">J3: NO</text>
+    <line x1="698" y1="78" x2="698" y2="122" stroke="#475569" stroke-width="2.5"/>
+    <line x1="772" y1="78" x2="772" y2="122" stroke="#475569" stroke-width="2.5"/>
+    <rect x="635" y="122" width="200" height="42" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+    <text x="735" y="140" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#334155">Qualsiasi carico/ingresso</text>
+    <text x="735" y="154" text-anchor="middle" font-size="10" fill="#475569">Comandato da RF / Pulsante / HA</text>
+    <text x="735" y="182" text-anchor="middle" font-size="10.5" fill="#475569">Contatto aperto a riposo, chiuso quando ON</text>
+  </svg>
+  <figcaption><strong>Schema 3 — Uscita AUX (solo 1 anta):</strong> per carichi induttivi in DC (es. bobina elettroserratura 12/24 V DC) monta un diodo di ricircolo (es. 1N4007) in antiparallelo alla bobina; per 12 V AC monta uno snubber RC.</figcaption>
+</figure>
+
+<!-- ====================================================================== -->
+<h2 id="sec5" class="page-break">5. Cablaggio 24 V: Fotocellule, Finecorsa e Pulsanti</h2>
+
+<div class="box danger">
+  <span class="box-title">REGOLA FONDAMENTALE SUGLI INGRESSI NON USATI (LEGGERE CON ATTENZIONE!)</span>
+  Per sicurezza positiva (<em>fail-safe</em>), <strong>Fotocellule (<code>J6</code>)</strong> e <strong>Finecorsa (<code>J7</code>)</strong> lavorano con contatti <strong>NC (Normalmente Chiusi)</strong>: se un filo si spezza o il morsetto è vuoto, la scheda vede il contatto <strong>ATTIVO</strong>!
+  <ul>
+    <li><strong>Fotocellule non collegate:</strong> se lasci vuoto <code>J6-1</code> o <code>J6-2</code>, la scheda crede che ci sia un ostacolo e <strong>rifiuta di chiudere il cancello</strong>! Soluzione: <strong>disabilita quella fotocellula dall'interfaccia web</strong> (scheda <em>Ingressi → Fotocellule → "Disabilitata"</em> sia in chiusura sia in apertura).</li>
+    <li><strong>Finecorsa non collegati:</strong> su <strong>1 anta</strong> servono i finecorsa NC collegati (o ponticellati verso <code>C</code> solo per prova a banco). Su <strong>2 ante</strong>, se non hai finecorsa, imposta <strong>Finecorsa = "Nessuno: solo a tempo"</strong> nella pagina web e lascia <code>J7</code> scollegato.</li>
+    <li><strong>Pulsanti (<code>J8</code>):</strong> lavorano con contatti <strong>NO (Normalmente Aperti)</strong> — se non li usi, lasciali semplicemente scollegati (<strong>NON</strong> ponticellare <code>J8</code>!).</li>
+  </ul>
+</div>
+
+<figure>
+  <svg viewBox="0 0 880 395" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif">
+    <rect x="0" y="0" width="880" height="395" fill="#fff"/>
+    <!-- PCB bottom bar -->
+    <rect x="18" y="14" width="844" height="86" rx="8" fill="#eaf2ea" stroke="#3b6e3b" stroke-width="2"/>
+    <text x="32" y="32" font-size="12" font-weight="bold" fill="#255025">SCHEDA ESPGATE — LATO INFERIORE (BASSA TENSIONE 24 V DC ISOLATA — MAI 230 V!)</text>
+
+    <!-- J5 +24V -->
+    <rect x="34" y="40" width="188" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="128" y="55" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#fff">J5 — +24V INPUTS</text>
+    <circle cx="58" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="58" y="76" text-anchor="middle" font-size="12" font-weight="bold">-</text>
+    <circle cx="104" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="104" y="76" text-anchor="middle" font-size="12" font-weight="bold">-</text>
+    <circle cx="152" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="152" y="76" text-anchor="middle" font-size="8.5" font-weight="bold">+24</text>
+    <circle cx="198" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="198" y="76" text-anchor="middle" font-size="8.5" font-weight="bold">+24</text>
+
+    <!-- J6 PHOTOC -->
+    <rect x="248" y="40" width="168" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="332" y="55" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#fff">J6 — PHOTOC (NC)</text>
+    <circle cx="278" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="278" y="76" text-anchor="middle" font-size="10" font-weight="bold">C</text>
+    <circle cx="332" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="332" y="76" text-anchor="middle" font-size="10" font-weight="bold">1</text>
+    <circle cx="386" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="386" y="76" text-anchor="middle" font-size="10" font-weight="bold">2</text>
+
+    <!-- J7 LIMIT SW -->
+    <rect x="444" y="40" width="176" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="532" y="55" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#fff">J7 — LIMIT SW (NC)</text>
+    <circle cx="476" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="476" y="76" text-anchor="middle" font-size="10" font-weight="bold">C</text>
+    <circle cx="532" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="532" y="76" text-anchor="middle" font-size="10" font-weight="bold">1</text>
+    <circle cx="588" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="588" y="76" text-anchor="middle" font-size="10" font-weight="bold">2</text>
+
+    <!-- J8 BUTTONS -->
+    <rect x="648" y="40" width="194" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="745" y="55" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#fff">J8 — BUTTONS (NO)</text>
+    <circle cx="684" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="684" y="76" text-anchor="middle" font-size="10" font-weight="bold">C</text>
+    <circle cx="745" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="745" y="76" text-anchor="middle" font-size="10" font-weight="bold">1</text>
+    <circle cx="806" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="806" y="76" text-anchor="middle" font-size="10" font-weight="bold">2</text>
+
+    <!-- Photocell TX & RX -->
+    <line x1="58" y1="81" x2="58" y2="215" stroke="#111827" stroke-width="2.5"/>
+    <line x1="152" y1="81" x2="152" y2="215" stroke="#dc2626" stroke-width="2.5"/>
+    <line x1="104" y1="81" x2="104" y2="150" stroke="#111827" stroke-width="2.5"/>
+    <path d="M 104 150 L 218 150 L 218 215" fill="none" stroke="#111827" stroke-width="2.5"/>
+    <line x1="198" y1="81" x2="198" y2="132" stroke="#dc2626" stroke-width="2.5"/>
+    <path d="M 198 132 L 248 132 L 248 215" fill="none" stroke="#dc2626" stroke-width="2.5"/>
+
+    <!-- Photocell RX contact to J6 C & 1 -->
+    <line x1="278" y1="81" x2="278" y2="215" stroke="#334155" stroke-width="2.5"/>
+    <line x1="332" y1="81" x2="332" y2="215" stroke="#0284c7" stroke-width="2.5"/>
+    <text x="386" y="106" text-anchor="middle" font-size="9" fill="#475569">P2 (se vuota:</text>
+    <text x="386" y="118" text-anchor="middle" font-size="9" fill="#475569">disabilita da App)</text>
+
+    <!-- TX box -->
+    <rect x="28" y="215" width="142" height="82" rx="7" fill="#fef2f2" stroke="#dc2626" stroke-width="1.6"/>
+    <text x="99" y="236" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#991b1b">FOTOCELLULA TX</text>
+    <text x="99" y="253" text-anchor="middle" font-size="10.5" fill="#4b5563">Solo alimentazione</text>
+    <text x="99" y="270" text-anchor="middle" font-size="10.5" fill="#4b5563">(-) e (+24 V)</text>
+    <text x="99" y="287" text-anchor="middle" font-size="9.5" fill="#7f1d1d">Verifica compatibilità 24 V DC</text>
+
+    <!-- RX box -->
+    <rect x="196" y="215" width="166" height="82" rx="7" fill="#eff6ff" stroke="#145ea8" stroke-width="1.6"/>
+    <text x="279" y="236" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#145ea8">FOTOCELLULA RX</text>
+    <text x="279" y="253" text-anchor="middle" font-size="10" fill="#4b5563">Alim. (-) (+24) da J5</text>
+    <text x="279" y="269" text-anchor="middle" font-size="10" font-weight="bold" fill="#92400e">Contatto COM → J6 C</text>
+    <text x="279" y="285" text-anchor="middle" font-size="10" font-weight="bold" fill="#92400e">Contatto NC → J6 1 (o 2)</text>
+
+    <!-- Limit switches -->
+    <line x1="476" y1="81" x2="476" y2="215" stroke="#334155" stroke-width="2.5"/>
+    <line x1="532" y1="81" x2="532" y2="215" stroke="#0284c7" stroke-width="2.5"/>
+    <line x1="588" y1="81" x2="588" y2="215" stroke="#7c3aed" stroke-width="2.5"/>
+    <rect x="412" y="215" width="206" height="82" rx="7" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="515" y="236" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#92400e">FINECORSA (Contatti NC)</text>
+    <text x="515" y="253" text-anchor="middle" font-size="10" fill="#4b5563">Comune di entrambi → J7 C</text>
+    <text x="515" y="269" text-anchor="middle" font-size="10" fill="#0284c7" font-weight="bold">Ingresso 1 = Apertura (default)</text>
+    <text x="515" y="285" text-anchor="middle" font-size="10" fill="#7c3aed" font-weight="bold">Ingresso 2 = Chiusura (default)</text>
+
+    <!-- Buttons -->
+    <line x1="684" y1="81" x2="684" y2="215" stroke="#334155" stroke-width="2.5"/>
+    <line x1="745" y1="81" x2="745" y2="215" stroke="#059669" stroke-width="2.5"/>
+    <line x1="806" y1="81" x2="806" y2="215" stroke="#0d9488" stroke-width="2.5"/>
+    <rect x="650" y="215" width="206" height="82" rx="7" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+    <text x="753" y="236" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#065f46">PULSANTI (Contatti NO)</text>
+    <text x="753" y="253" text-anchor="middle" font-size="10" fill="#4b5563">Comune pulsanti / selettore → J8 C</text>
+    <text x="753" y="269" text-anchor="middle" font-size="10" fill="#059669" font-weight="bold">B1 (mors. 1) = Apri-Ferma-Chiudi</text>
+    <text x="753" y="285" text-anchor="middle" font-size="10" fill="#0d9488" font-weight="bold">B2 (mors. 2) = Solo chiude (config.)</text>
+
+    <!-- Bottom tip strip -->
+    <rect x="28" y="314" width="828" height="66" rx="7" fill="#f8fafc" stroke="#cbd5e1"/>
+    <text x="44" y="334" font-size="11.5" font-weight="bold" fill="#145ea8">Nota pratica sui comuni (C) e sui finecorsa a 2 ante:</text>
+    <text x="44" y="352" font-size="11" fill="#334155">• I morsetti C di J6, J7, J8 sono tutti collegati internamente al (-) dei 24 V: per un cablaggio pulito usa comunque il C di ciascuna morsettiera.</text>
+    <text x="44" y="369" font-size="11" fill="#334155">• A 2 ante puoi scegliere da App: "Nessuno: solo a tempo" (nessun finecorsa), "Comuni" (contatti NC delle 2 ante in parallelo), o "Uno per anta" (L1=Anta 1, L2=Anta 2).</text>
+  </svg>
+  <figcaption><strong>Schema 4 — Cablaggio bassa tensione 24 V DC:</strong> usa solo contatti puliti (senza tensione esterna) su <code>J6</code>, <code>J7</code> e <code>J8</code>. Se i finecorsa 1 e 2 risultano scambiati, li puoi invertire via software dalla pagina web senza spostare i fili.</figcaption>
+</figure>
+
+<h3>Come controllare subito gli ingressi guardando i 6 LED sulla scheda</h3>
+<p>In basso a destra sulla scheda c'è la fila <strong><code>Input LED</code></strong> (<code>P1 · P2 · LS1 · LS2 · B1 · B2</code>). A scheda alimentata puoi verificare ogni filo anche senza telefono:</p>
+<table>
+  <thead>
+    <tr><th>LED sulla scheda</th><th>Significato a riposo (normale)</th><th>Cosa succede quando lo testi</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>P1</code> / <code>P2</code> (Fotocellule)</td><td><strong>SPENTO</strong> = fascio libero (contatto NC chiuso)</td><td>Metti una mano davanti alla fotocellula → il LED <strong>si ACCENDE</strong> (contatto apre). Se è acceso con fascio libero, controlla alimentazione 24 V e allineamento; se quella fotocellula non è installata, disabilitala dall'interfaccia web.</td></tr>
+    <tr><td><code>LS1</code> / <code>LS2</code> (Finecorsa)</td><td><strong>SPENTO</strong> = cancello fuori dal finecorsa (contatto NC chiuso)</td><td>Premi a mano la leva/magnete del finecorsa → il LED <strong>si ACCENDE</strong> (contatto apre).</td></tr>
+    <tr><td><code>B1</code> / <code>B2</code> (Pulsanti)</td><td><strong>ACCESO</strong> a riposo (pulsante aperto, non premuto)</td><td>Premi il pulsante a muro → il contatto si chiude verso <code>C</code> e il LED <strong>si SPEGNE</strong> per tutta la durata della pressione.</td></tr>
+  </tbody>
+</table>
+
+<!-- ====================================================================== -->
+<h2 id="sec6" class="page-break">6. Telecomandi radio 433,92 MHz (tasto RADIO LEARN)</h2>
+
+<p>ESPGate integra il ricevitore <strong>RC-RHCS-4CH</strong> (433,92 MHz, 4 canali indipendenti, compatibile con telecomandi <strong>KEELOQ HCS301</strong> e <strong>Learning Code EV1527 / RT1530</strong>, fino a <strong>20 telecomandi</strong>). Prima di fare le prove, avvita l'antenna esterna 433 MHz al connettore dorato <strong><code>ANT1</code></strong>.</p>
+
+<div class="grid2">
+  <div class="card">
+    <h4>Abbinare un nuovo telecomando</h4>
+    <ol class="steps">
+      <li>Premi brevemente (<strong>~1 secondo</strong>) il tasto <strong><code>RADIO LEARN</code></strong> sulla scheda (appena sopra <code>ESP CONF</code>).</li>
+      <li>Il LED sul modulo radio verticale si accende <strong>fisso</strong>: il ricevitore è in ascolto.</li>
+      <li>Premi un tasto sul telecomando 433 MHz: il LED del modulo radio fa <strong>1 lampeggio</strong> per confermare la memorizzazione.</li>
+      <li>Per abbinare altri telecomandi ripeti i passi 1–3 (fino a 20).</li>
+      <li>Premi di nuovo <strong><code>RADIO LEARN</code></strong> per uscire dalla modalità apprendimento.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h4>Cancellare tutti i telecomandi</h4>
+    <ol class="steps">
+      <li>Tieni premuto il tasto <strong><code>RADIO LEARN</code></strong> per circa <strong>3 secondi</strong>.</li>
+      <li>Il LED sul modulo radio fa <strong>3 lampeggi</strong>: la memoria è completamente vuota.</li>
+    </ol>
+    <p style="margin-top:14px;font-size:13.5px"><strong>Configurazione dei 4 tasti del telecomando:</strong><br>
+    I 4 canali del ricevitore (<code>RF 1</code>, <code>RF 2</code>, <code>RF 3</code>, <code>RF 4</code>) vanno <strong>configurati dall'interfaccia web</strong> nella scheda <strong>Ingressi → Pulsanti e telecomandi</strong>, scegliendo liberamente l'azione di ciascun tasto (es. <em>Apri-Ferma-Chiudi</em>, <em>Apri/Chiudi o Inverti</em>, <em>Solo apre</em>, <em>Solo chiude</em>, <em>Stop</em>, <em>Pedonale</em>, <em>AUX</em> o <em>Disabilitato</em>).</p>
+  </div>
+</div>
+
+<!-- ====================================================================== -->
+<h2 id="sec7">7. Prima accensione e collaudo in sicurezza (PRIMA del motore!)</h2>
+
+<p>Segui questa procedura <strong>prima di collegare il motore a 230 V</strong> (o tenendo il cancello sbloccato meccanicamente / usando due lampadine di prova 230 V collegate tra <code>NM</code> e <code>DIR1</code> / <code>DIR2</code>):</p>
+
+<ol class="steps">
+  <li><strong>Controllo a corrente spenta:</strong> verifica che non ci siano fili scoperti, che 230 V e 24 V non si tocchino, che i fusibili <code>FH1</code> (500 mA), <code>FH3</code> (5 A) e <code>FH4</code> (500 mA) siano inseriti, e che a 2 ante ci sia il ponticello <code>N → COM</code> su <code>J3</code>.</li>
+  <li><strong>Dai tensione 230 V:</strong> devono accendersi il LED verde <code>24V</code> in basso vicino a <code>J5</code> e il LED verde <code>STATUS</code> in alto a destra.</li>
+  <li><strong>Controlla ingressi e direzione dei finecorsa COL DITO (prima di muovere il motore!):</strong>
+    <ul>
+      <li>Verifica sui LED <code>P1</code>, <code>P2</code>, <code>LS1</code>, <code>LS2</code>, <code>B1</code>, <code>B2</code> (tabella Sezione 5) e apri la sezione <strong>Diagnostica</strong> nella pagina web (vedi Sezione 8).</li>
+      <li><strong>A motore fermo</strong>, premi col dito (o avvicina una calamita sui finecorsa magnetici) il <strong>finecorsa di apertura</strong>: nella Diagnostica deve accendersi <strong>Finecorsa Apertura</strong> (e spegnersi quando rilasci). Ripeti sul <strong>finecorsa di chiusura</strong>: deve accendersi <strong>Finecorsa Chiusura</strong>.</li>
+      <li>Se risultano scambiati, <strong>correggili subito prima di far girare il motore</strong> cambiando <strong>Ingressi finecorsa</strong> nella pagina web (scheda <em>Tipologia e Cablaggio</em>) e salvando!</li>
+    </ul>
+  </li>
+  <li><strong>Prova un comando di Apertura e uno di Chiusura (senza motore):</strong>
+    <ul>
+      <li>Al comando si accende subito il lampeggiante (<code>LAMP</code>) per <strong>3 secondi di pre-lampeggio</strong>: è normale, il motore parte solo dopo!</li>
+      <li>Poi scattano in sequenza i LED <code>MOT DIR</code> (se cambia verso), <code>MOTOR L PWR</code> e infine <code>MOTOR N PWR</code> (e <code>AUX</code> dopo il ritardo se 2 ante).</li>
+      <li>Se dai un'inversione mentre si muove, la scheda si ferma e <strong>aspetta 2 secondi</strong> prima di invertire il verso: è una protezione voluta per salvare il motore e i contatti dei relè.</li>
+    </ul>
+  </li>
+  <li><strong>Verifica il verso del motore:</strong> togli corrente, collega il motore (col suo condensatore tra <code>DIR1</code> e <code>DIR2</code>), ridai corrente, metti il cancello a metà corsa e dai un breve comando <strong>Apri</strong> tenendoti pronto su <strong>Stop</strong>:
+    <ul>
+      <li>Se il cancello chiude invece di aprire, <strong>non serve spostare i fili</strong>: fermalo e cambia <strong>Uscite DIR</strong> nella pagina web (scheda <em>Tipologia e Cablaggio</em>) e salva.</li>
+    </ul>
+  </li>
+  <li><strong>Imposta i tempi di corsa reali:</strong> cronometra quanti secondi impiega il cancello da tutto chiuso a tutto aperto (e viceversa), inseriscili nella pagina web (scheda <em>Tipologia e Cablaggio → Tempi</em>) e lascia almeno 3 s di <strong>Margine timeout</strong>.</li>
+</ol>
+
+<!-- ====================================================================== -->
+<h2 id="sec8" class="page-break">8. Come accedere dal telefono alla pagina di configurazione</h2>
+
+<p>ESPGate non richiede nessuna app da scaricare dallo store: si configura dal normale browser del telefono (Chrome su Android, Safari su iPhone) collegandosi direttamente alla rete Wi-Fi creata dalla scheda stessa.</p>
+
+<h3>Passo-passo per la prima configurazione</h3>
+<ol class="steps">
+  <li><strong>Accendi la scheda.</strong> Alla prima accensione (quando non conosce ancora il Wi-Fi di casa) ESPGate crea da sola una rete Wi-Fi temporanea chiamata <strong><code>espgate-xxxxxx</code></strong> (le 6 cifre finali identificano la singola scheda). Il LED verde <code>STATUS</code> resta acceso con un breve spegnimento ogni 2 secondi.<br>
+  <em>(Se la scheda era già collegata al Wi-Fi di casa e vuoi riaccendere <code>espgate-xxxxxx</code>, tieni premuto il tasto <strong><code>ESP CONF</code></strong> sulla scheda per <strong>5 secondi</strong>: l'AP resta acceso per 10 minuti.)</em></li>
+  <li><strong>Sul telefono apri Impostazioni → Wi-Fi</strong>, scegli la rete <strong><code>espgate-xxxxxx</code></strong> e inserisci la password riportata sull'etichetta della scheda.</li>
+  <li><strong>Se il telefono avvisa "Nessuna connessione Internet":</strong> tocca <strong>"Mantieni connessione Wi-Fi"</strong> / "Usa comunque" (è normale, stai parlando direttamente con la scheda del cancello!).</li>
+  <li><strong>Apri la pagina di configurazione:</strong>
+    <ul>
+      <li>Su quasi tutti i telefoni si apre <strong>automaticamente</strong> una finestra con la pagina ESPGate (non serve nessuna password quando sei collegato a <code>espgate-xxxxxx</code>).</li>
+      <li>Se non si apre da sola, apri Chrome o Safari e scrivi nella barra degli indirizzi: <code>http://192.168.4.1</code>.<br>
+      <em>Suggerimento: se la pagina non carica, disattiva per 2 minuti i <strong>dati mobili (4G/5G)</strong> sul telefono mentre sei connesso a <code>espgate-xxxxxx</code>.</em></li>
+    </ul>
+  </li>
+  <li><strong>Imposta il cancello e salva:</strong> configura le schede <em>Tipologia e Cablaggio</em> e <em>Ingressi</em> (vedi Sezione 9) e premi il pulsante blu <strong>"Salva configurazione"</strong> in fondo alla pagina.</li>
+  <li><strong>(Facoltativo) Collega il Wi-Fi di casa:</strong> vai nella scheda <strong>Rete</strong> → <em>Wi-Fi di casa</em> → premi <strong>"Cambia credenziali"</strong>, scrivi nome e password del Wi-Fi di casa (<strong>solo reti a 2,4 GHz</strong>, non 5 GHz!) e premi <strong>"Salva e collega"</strong>.
+    <ul>
+      <li>Quando ESPGate si collega al router di casa, mostra il nuovo indirizzo IP (es. <code>http://192.168.1.50</code> o <code>http://espgate-xxxxxx.local</code>) e spegne la rete <code>espgate-xxxxxx</code>.</li>
+      <li>Ricollega il telefono al Wi-Fi di casa e apri quell'indirizzo. <strong>Dalla rete di casa la pagina chiede il login:</strong> utente <code>admin</code> e password riportata sull'etichetta della scheda.</li>
+      <li>Se hai sbagliato nome o password del Wi-Fi, nessun panico: dopo 90 secondi senza connessione la rete <code>espgate-xxxxxx</code> ricompare da sola.</li>
+    </ul>
+  </li>
+</ol>
+
+<!-- ====================================================================== -->
+<h2 id="sec9" class="page-break">9. Guida completa alle impostazioni della pagina web</h2>
+
+<p>In cima alla pagina trovi sempre due riquadri molto utili:</p>
+<ul>
+  <li><strong>Stato:</strong> mostra lo stato reale del cancello (<em>Chiuso, Aperto, In apertura, In chiusura, Fermo, Aperto pedonale, Sconosciuto</em>) e i 3 pulsanti di comando <strong>Apri · Stop · Chiudi</strong>.</li>
+  <li><strong>Diagnostica</strong> (toccala per aprirla): mostra dal vivo tutti gli <strong>Ingressi</strong>, le <strong>Uscite</strong> (incluso il verso di marcia nel riquadro <em>Fase motore</em>) e le <strong>Statistiche</strong> (uptime totale, tempo dall'ultimo avvio e contatore commutazioni di ciascun relè meccanico).</li>
+</ul>
+
+<div class="box">
+  <span class="box-title">Dove salvare?</span>
+  Tutte le impostazioni delle 3 schede qui sotto si salvano insieme con l'unico pulsante blu <strong>"Salva configurazione"</strong> in fondo alla pagina. Fa eccezione solo il <strong>Wi-Fi di casa</strong>, che ha il suo tasto dedicato <strong>"Salva e collega"</strong>.
+</div>
+
+<h3>Scheda 1 — Tipologia e Cablaggio</h3>
+<table>
+  <thead>
+    <tr><th style="width:28%">Voce nella pagina</th><th>Cosa fa e cosa impostare</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Ante</strong> (1 anta / 2 ante)</td><td>Scegli <strong>1 anta</strong> (scorrevole o singolo battente) oppure <strong>2 ante</strong> (doppio battente, richiede ponticello <code>N → COM</code> su <code>J3</code>). <em>Si cambia solo a cancello fermo.</em></td></tr>
+    <tr><td><strong>Ritardo anta 2 in apertura</strong> / <strong>Ritardo anta 1 in chiusura</strong> <em>(solo 2 ante)</em></td><td>Tempo di sfasamento (0–30 s) per le ante con battuta di sovrapposizione: in apertura parte prima l'anta 1, in chiusura parte prima l'anta 2.</td></tr>
+    <tr><td><strong>Finecorsa</strong> <em>(solo 2 ante)</em></td><td>• <strong>Nessuno: solo a tempo</strong> (default): nessun finecorsa collegato, ogni anta corre per il proprio tempo.<br>• <strong>Comuni alle due ante</strong>: finecorsa apertura/chiusura NC in parallelo su <code>J7</code>.<br>• <strong>Uno per anta</strong>: un finecorsa NC per l'anta 1 e uno per l'anta 2 (stesso contatto per apertura e chiusura).</td></tr>
+    <tr><td><strong>Ingressi finecorsa</strong></td><td>Permette di invertire via software <code>Ingresso 1</code> e <code>Ingresso 2</code> di <code>J7</code> senza spostare i fili. <em>Solo a cancello fermo.</em></td></tr>
+    <tr><td><strong>Uscite DIR</strong></td><td>Permette di invertire via software il verso del motore (<code>DIR1 apre, DIR2 chiude</code> oppure il contrario) senza spostare i fili. <em>Solo a cancello fermo.</em></td></tr>
+    <tr><td><strong>Corsa apertura / chiusura</strong> (+ anta 2 se 2 ante)</td><td>Durata reale della corsa del cancello (1–120 s, default 25 s). Misurala con l'orologio!</td></tr>
+    <tr><td><strong>Margine timeout</strong></td><td>Secondi extra (0–20 s, default 3 s) oltre la corsa prima che la scheda fermi tutto per sicurezza se un finecorsa non arriva.</td></tr>
+    <tr><td><strong>Pre-lampeggio</strong></td><td>Secondi di lampeggiante acceso prima di far partire il motore (0–20 s, default 3 s). Metti 0 per partenza immediata.</td></tr>
+    <tr><td><strong>Periodo lampeggio</strong></td><td>Velocità del lampeggio comandato dalla scheda (0–3000 ms, default 500 ms). Imposta <strong>0 ms</strong> se il lampeggiante ha già la sua scheda di intermittenza interna.</td></tr>
+    <tr><td><strong>Autochiusura</strong></td><td>Attivala per far richiudere da solo il cancello dopo 5–600 s. Scegli se parte <strong>Solo da completamente aperto</strong> (consigliato) o <strong>Sempre</strong> (anche se fermato a metà). Per sicurezza non parte mai dopo un timeout di corsa.</td></tr>
+    <tr><td><strong>Apertura pedonale</strong></td><td>Apertura parziale a tempo (1–60 s, solo anta 1), accettata solo da cancello chiuso. Con <strong>Richiudi dopo</strong> (0–600 s, 0 = spento) si richiude automaticamente dopo quel tempo.</td></tr>
+  </tbody>
+</table>
+
+<h3>Scheda 2 — Ingressi</h3>
+<table>
+  <thead>
+    <tr><th style="width:28%">Voce nella pagina</th><th>Cosa fa e cosa impostare</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Fotocellula 1 e 2</strong><br>(In chiusura / In apertura)</td><td>Puoi scegliere separatamente come reagisce ciascuna fotocellula:<br>• <strong>Disabilitata:</strong> ignorata (usala sempre se la fotocellula non è collegata!).<br>• <strong>Blocca:</strong> ferma il cancello finché non dai un nuovo comando.<br>• <strong>Inverti</strong> <em>(solo in chiusura)</em>: ferma e riapre subito del tutto.<br>• <strong>Inverti a fascio libero</strong> <em>(in chiusura)</em> / <strong>Pausa e ripresa</strong> <em>(in apertura)</em>: ferma il cancello, aspetta che il passaggio sia libero da 1 secondo e poi riapre (ottimo per battenti).</td></tr>
+    <tr><td><strong>Pulsanti B1, B2 e RF 1–4</strong></td><td>Scegli cosa fa ciascun pulsante a muro e ciascuno dei 4 tasti del telecomando:<br>• <strong>Disabilitato</strong> · <strong>Solo apre</strong> · <strong>Solo chiude</strong> · <strong>Stop</strong> · <strong>Pedonale</strong> · <strong>AUX</strong> (solo 1 anta)<br>• <strong>Apri-Ferma-Chiudi:</strong> se si muove lo ferma; da fermo apre o chiude.<br>• <strong>Apri/Chiudi o Inverti:</strong> se si muove, con una sola pressione si ferma, aspetta 2 s e inverte subito il verso!</td></tr>
+    <tr><td><strong>Blocco anti-ripetizione RF</strong></td><td>Tempo (0–5 s, default 1 s) in cui vengono ignorati impulsi doppi ravvicinati dello stesso tasto del telecomando.</td></tr>
+    <tr><td><strong>Uscita AUX</strong> <em>(solo 1 anta)</em></td><td>• <strong>Manuale:</strong> si accende/spegne con un pulsante/RF impostato su "AUX" o da Home Assistant.<br>• <strong>Luce di cortesia:</strong> si accende ad ogni comando e si spegne dopo <em>Spegni dopo</em> (1–3600 s).<br>• <strong>Elettroserratura:</strong> dà un impulso di sblocco (0,2–5 s) all'inizio di ogni apertura prima che parta il motore.</td></tr>
+  </tbody>
+</table>
+
+<h3>Scheda 3 — Rete (Wi-Fi di casa e Telegram — entrambi facoltativi)</h3>
+<ul>
+  <li><strong>Wi-Fi di casa:</strong> inserisci nome rete (2,4 GHz) e password, poi premi <strong>"Salva e collega"</strong>. Serve solo se vuoi aprire la pagina dal Wi-Fi di casa, collegare <strong>Home Assistant</strong> (rilevato automaticamente in rete tramite chiave API) o usare <strong>Telegram</strong>.</li>
+  <li><strong>Telegram:</strong> se abiliti il bot, segui i 5 passi guidati direttamente nella pagina (crea il bot con <code>@BotFather</code>, incolla il token, premi <strong>"Cerca chat"</strong>, scrivi <code>/stato</code> al bot dalla chat privata o dal gruppo famiglia, tocca la chat trovata e premi <strong>"Salva configurazione"</strong>). Comandi disponibili in chat: <code>/apri</code>, <code>/chiudi</code>, <code>/stop</code>, <code>/pedonale</code>, <code>/stato</code>. Puoi anche attivare le notifiche automatiche (<em>Timeout di corsa</em>, <em>Fotocellula intervenuta</em>, <em>Cancello non chiuso da più di X minuti</em>, <em>Cambio di stato</em>).</li>
+</ul>
+
+<!-- ====================================================================== -->
+<h2 id="sec10" class="page-break">10. LED di stato (STATUS), tasto ESP CONF e Reset</h2>
+
+<h3>Come leggere il LED verde <code>STATUS</code> (in alto a destra)</h3>
+<table>
+  <thead>
+    <tr><th style="width:36%">Comportamento del LED STATUS</th><th>Significato</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Lampeggio velocissimo</strong> (frenetico)</td><td><strong>Reset di fabbrica in corso</strong> (tasto <code>ESP CONF</code> tenuto 15 s): la scheda sta cancellando i dati e si riavvia.</td></tr>
+    <tr><td><strong>Doppio battito</strong> (due flash brevi ogni 1,2 s)</td><td><strong>Cancello in movimento</strong> (include pre-lampeggio e pausa fotocellula).</td></tr>
+    <tr><td><strong>Acceso con breve "buco" ogni 2 s</strong></td><td><strong>Rete Wi-Fi di configurazione <code>espgate-xxxxxx</code> attiva</strong>: puoi collegarti col telefono.</td></tr>
+    <tr><td><strong>Lampeggio lento</strong> (mezzo secondo acceso / spento)</td><td><strong>Non collegato al Wi-Fi di casa</strong> (sta tentando di riconnettersi).</td></tr>
+    <tr><td><strong>Acceso fisso</strong></td><td><strong>Tutto regolare:</strong> cancello fermo e collegato al Wi-Fi di casa.</td></tr>
+  </tbody>
+</table>
+
+<h3>Tasti a bordo della scheda</h3>
+<table>
+  <thead>
+    <tr><th style="width:24%">Tasto</th><th>Cosa fa</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>ESP CONF</code></td><td>• <strong>Tieni premuto 5 secondi:</strong> accende la rete Wi-Fi <code>espgate-xxxxxx</code> per 10 minuti (senza cancellare il Wi-Fi di casa né le impostazioni), utile se vuoi riconfigurare la scheda col telefono vicino al cancello.<br>• <strong>Tieni premuto 15 secondi</strong> (<em>solo a cancello fermo</em>): <strong>Reset di fabbrica!</strong> Cancella Wi-Fi di casa, tutte le impostazioni del cancello e Telegram, poi si riavvia con l'AP <code>espgate-xxxxxx</code> acceso.</td></tr>
+    <tr><td><code>RADIO LEARN</code></td><td>Apprendimento (~1 s) o cancellazione (~3 s) dei telecomandi 433 MHz (vedi Sezione 6).</td></tr>
+    <tr><td><code>FLASH</code> / <code>RESET</code></td><td>Solo per manutenzione / programmazione via cavo seriale: <strong>non toccare in uso normale</strong>.</td></tr>
+  </tbody>
+</table>
+
+<!-- ====================================================================== -->
+<h2 id="sec11">11. Risoluzione rapida dei problemi</h2>
+
+<table>
+  <thead>
+    <tr><th style="width:28%">Problema</th><th style="width:32%">Causa più probabile</th><th>Cosa fare subito</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>La scheda è completamente spenta</strong> (nessun LED acceso)</td>
+      <td>Manca 230 V su <code>J1</code> oppure è saltato il fusibile <code>FH1</code>.</td>
+      <td>Togli corrente, controlla la tensione in ingresso su <code>J1 (L–N)</code> e verifica il fusibile <code>FH1</code> (500 mA).</td>
+    </tr>
+    <tr>
+      <td><strong>I LED dei relè scattano ma il motore non gira</strong></td>
+      <td>Fusibile <code>FH3</code> saltato, condensatore motore scollegato, oppure (a 2 ante) manca il ponticello <code>N → COM</code> su <code>J3</code>.</td>
+      <td>Togli corrente, controlla <code>FH3</code> (5 A), verifica il condensatore tra <code>DIR1</code> e <code>DIR2</code> e che il neutro del motore sia su <code>NM</code> (non su <code>N</code>!).</td>
+    </tr>
+    <tr>
+      <td><strong>Apre, ma NON chiude mai</strong> (rifiuta il comando Chiudi)</td>
+      <td>Una fotocellula è interrotta, guasta, disallineata oppure un ingresso <code>J6-1</code> / <code>J6-2</code> non è collegato ed è rimasto attivo nell'interfaccia.</td>
+      <td>Guarda i LED <code>P1</code> e <code>P2</code> in basso a destra: quello <strong>acceso</strong> indica il fascio aperto. Allinea la fotocellula, verifica <code>FH4</code> (500 mA), oppure se non è installata impostala su <em>Disabilitata</em> dall'interfaccia web.</td>
+    </tr>
+    <tr>
+      <td><strong>Apre al posto di chiudere</strong> (o viceversa)</td>
+      <td>Polarità <code>DIR1</code>/<code>DIR2</code> opposta al cablaggio del motore.</td>
+      <td>A cancello fermo apri la pagina web → <em>Tipologia e Cablaggio</em> → cambia <strong>Uscite DIR</strong> e salva. (Se succede su una sola anta di un 2 ante, scambia <code>DIR1</code>/<code>DIR2</code> solo su quel motore.)</td>
+    </tr>
+    <tr>
+      <td><strong>Non si ferma a finecorsa</strong> (o i finecorsa sono invertiti)</td>
+      <td>Ingresso 1 e 2 invertiti, oppure finecorsa cablati NO invece di NC.</td>
+      <td>Controlla i LED <code>LS1</code>/<code>LS2</code> premendo i finecorsa a mano (devono accendersi quando premuti). Se sono invertiti, cambia <strong>Ingressi finecorsa</strong> dalla pagina web.</td>
+    </tr>
+    <tr>
+      <td><strong>Premo Apri, lampeggia ma per 3 s il motore sta fermo</strong></td>
+      <td>È il <strong>pre-lampeggio di sicurezza</strong> (default 3 s).</td>
+      <td>Comportamento normale. Se lo vuoi più breve o assente, cambia <em>Pre-lampeggio</em> nella pagina web.</td>
+    </tr>
+    <tr>
+      <td><strong>In inversione aspetta 2 secondi fermo</strong></td>
+      <td>Interblocco di sicurezza dei relè e protezione del motore.</td>
+      <td>Comportamento normale e obbligatorio (minimo 2 s): protegge ingranaggi, condensatore e contatti dei relè.</td>
+    </tr>
+    <tr>
+      <td><strong>Il cancello non si richiude più da solo</strong></td>
+      <td>È scattato un timeout di corsa (es. ostacolo meccanico o finecorsa guasto).</td>
+      <td>Per sicurezza dopo un timeout l'autochiusura si sospende: verifica che il cancello scorra libero e dai un comando manuale per riattivarla.</td>
+    </tr>
+    <tr>
+      <td><strong>Non riesco ad aprire <code>192.168.4.1</code> dal telefono</strong></td>
+      <td>Il telefono usa i dati mobili 4G/5G invece del Wi-Fi <code>espgate-xxxxxx</code>.</td>
+      <td>Disattiva temporaneamente i <strong>dati mobili</strong> sul telefono, verifica di essere connesso a <code>espgate-xxxxxx</code> e ricarica <code>http://192.168.4.1</code>.</td>
+    </tr>
+    <tr>
+      <td><strong>Ho sbagliato password del Wi-Fi di casa</strong></td>
+      <td>La scheda non riesce a collegarsi (o la rete è a 5 GHz invece di 2,4 GHz).</td>
+      <td>Attendi 90 secondi (oppure tieni premuto <code>ESP CONF</code> per 5 s): riappare <code>espgate-xxxxxx</code> e puoi correggere i dati.</td>
+    </tr>
+    <tr>
+      <td><strong>Fotocellule spente (nessun LED sulle fotocellule)</strong></td>
+      <td>Fusibile <code>FH4</code> saltato o corto circuito sul cavo 24 V.</td>
+      <td>Togli corrente, scollega <code>J5</code>, verifica l'assenza di corti sul cavo, sostituisci <code>FH4</code> (500 mA) e ricollega.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p style="margin-top:26px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut);text-align:center">
+  ESPGate v1.0 — Manuale dell'Installatore · Conservare una copia vicino al quadro elettrico del cancello.
+</p>
+
+</div>
+</body>
+</html>

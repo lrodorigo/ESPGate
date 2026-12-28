@@ -1,152 +1,150 @@
-<p align="right">🇮🇹 Italiano · <a href="README.md">🇬🇧 English</a></p>
+<p align="right">🇮🇹 <b>Italiano</b> · <a href="README.md">🇬🇧 English</a></p>
 
 <h1 align="center">⛩️ ESPGate v1.0</h1>
 
-<h2 align="center">⏳ Progettato per durare 10 anni.<br>Isolato. Protetto dalle sovratensioni. Local-first.</h2>
-
-<p align="center"><b>Controller nativo ESPHome / Home Assistant per cancelli e tapparelle a 230V AC</b></p>
+<h3 align="center">Progettato per durare 10 anni. Isolato. Protetto dalle sovratensioni. Local-first.<br>Controller ESP32-S3 / ESPHome di livello industriale per cancelli scorrevoli e a battente a 230 V AC.</h3>
 
 <p align="center">
-  <img src="docs/render-2.png" alt="Render 3D ESPGate v1.0 - Retro" height="400"><br>
-  <img src="docs/render-1.png" alt="Render 3D ESPGate v1.0 - Fronte" height="400">
+  <img src="https://img.shields.io/badge/stato-collaudato%20sul%20campo-2ecc71?style=for-the-badge" alt="Stato: Collaudato sul campo">
+  <img src="https://img.shields.io/badge/MCU-ESP32--S3-145ea8?style=for-the-badge" alt="ESP32-S3">
+  <img src="https://img.shields.io/badge/ESPHome-Home%20Assistant-41bdf5?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Home Assistant">
+  <img src="https://img.shields.io/badge/carico-230V%20AC%20%C2%B7%201--2%20ante-d97706?style=for-the-badge" alt="230V AC 1-2 Ante">
+  <img src="https://img.shields.io/badge/RF-433.92%20MHz%20Rolling%20Code-7c3aed?style=for-the-badge" alt="433.92 MHz Rolling Code">
+  <img src="https://img.shields.io/badge/licenza-CERN--OHL--P%20%2F%20MIT-555?style=for-the-badge" alt="Licenza">
 </p>
 
-> 💡 *Installalo una volta e dimenticatene. Il tuo cancello funziona e basta: tra temporali, sovratensioni e dieci anni di cicli quotidiani.*
+<p align="center">
+  <img src="docs/render-1.png" alt="Render 3D ESPGate v1.0 - Fronte" width="49%">
+  <img src="docs/render-2.png" alt="Render 3D ESPGate v1.0 - Retro" width="49%">
+</p>
 
-* 🧠 **Piattaforma:** PCB custom `150 × 110 mm` basato su `ESP32-S3-WROOM-1` per l'integrazione nativa con ESPHome.
-* ⚙️ **Carico:** cancelli scorrevoli/battenti monofase `230V AC` (**anta singola o doppia**) e tapparelle da garage.
-* 🛡️ **Obiettivo di progetto:** isolamento dalla rete e protezione dalle sovratensioni di livello industriale in un'unica scheda autonoma, senza moduli relè esterni né alimentatori flottanti.
-* ⚙️ **Motori:** fino a `2×` motori monofase `230V AC` (apre/chiude), uno per anta.
-* 📥 **Ingressi:** `24V` optoisolati (fotocellule, finecorsa, pulsanti) più ricevitore RF `433.92 MHz` rolling code (`4` canali).
-* 📤 **Uscite:** relè di fase e direzione motore, un relè di neutro per anta, lampeggiante `230V AC` (SSR) e relè ausiliario a contatto libero (`AUX`).
+> 🏆 **Collaudato sul campo su un cancello del 1991:** Installato in produzione il **27 dicembre 2026** su un **cancello scorrevole da 300 W del 1991** che in precedenza dava mille problemi per rimbalzi dei contatti e accoppiamenti induttivi con i cavi AC nei vecchi corrugati. Grazie agli ingressi 24 V optoisolati con soglia Zener da 10 V, filtri RC hardware e relè di neutro con snubber, ogni falso segnale è sparito dal primo minuto: zero cloud, zero compromessi, funzionamento impeccabile.
 
 ---
 
-## 🤔 Perché l'ennesimo controller per cancelli?
+## ⚡ Perché ESPGate?
 
-* ❌ **Il problema del fai-da-te:** mettere insieme relè Wi-Fi da guida DIN, alimentatori `24V` esterni e masse in comune porta a reset dell'ESP32, contatti dei relè incollati o GPIO bruciati dopo il primo temporale.
-* 🔒 **Il problema delle schede commerciali:** le schede per cancelli tradizionali gestiscono bene l'alta tensione, ma ti intrappolano in telecomandi proprietari o in scomodi servizi cloud.
-* ✅ **La soluzione ESPGate:** isolamento galvanico completo, protezione dalle sovratensioni dedicata e relè con interblocco hardware, abbinati a un firmware ESPHome local-first.
+| Caratteristica | Centrale commerciale | Accrocchio Shelly / relè DIN | **⛩️ ESPGate v1.0** |
+|---|---|---|---|
+| **Interblocco 230 V e snubber** | ✅ Sì | ⚠️ Fragile / contatti incollati | ✅ Interblocco hardware + neutro per primo/ultimo + snubber RC |
+| **Ingressi 24 V immuni ai disturbi** | ✅ Sì | ❌ Falsi scatti su cavi lunghi | ✅ Optoisolatori + **soglia Zener 10 V** + TVS + filtro RC |
+| **Home Assistant nativo &amp; Web UI** | ❌ Bridge cloud / contatti secchi | ✅ Sì | ✅ API ESPHome cifrata nativa + pagina web captive-portal |
+| **Telecomandi 433,92 MHz Rolling Code** | 🔒 Proprietari / costosi | ❌ Serve ricevitore esterno | ✅ Modulo 4 canali `RC-RHCS-4CH` a bordo (KEELOQ + EV1527, 20 telecomandi) |
+| **Autonomia 100% offline** | ✅ Sì | ⚠️ Spesso dipende da HA | ✅ Macchina a stati autonoma (funziona senza Wi-Fi né HA) |
+| **Open Hardware e riparabile** | ❌ Scatola chiusa | ✅ Modulare | ✅ File KiCad 9 completi, Gerber, BOM, STEP e C++ testato su PC |
 
-> ⚠️ **AVVISO DI SICUREZZA - ALTA TENSIONE**
-> * Funziona direttamente a **230V AC di rete**, una tensione letale. Prima di cablare o fare manutenzione, disconnetti sempre l'alimentazione dall'interruttore generale.
-> * Progetto open hardware fai-da-te, privo di certificazione CE commerciale: pensato per maker esperti o per l'installazione da parte di personale qualificato, all'interno di un contenitore IP56/IP65.
+> ⚠️ **AVVISO DI SICUREZZA — ALTA TENSIONE**
+> * Funziona direttamente a **230 V AC di rete**, una tensione letale. Togli sempre corrente dall'interruttore generale prima di cablare o fare manutenzione.
+> * Progetto open hardware fai-da-te privo di certificazione CE commerciale: destinato a maker esperti o installatori qualificati, all'interno di un contenitore stagno IP56/IP65.
 
 ---
 
+## 📖 Documentazione e Download
+
+* 🔧 **Manuale dell'Installatore stampabile in PDF (schemi cablaggio, accesso da smartphone, risoluzione problemi):**
+  * 🇮🇹 [docs/MANUALE_INSTALLATORE.html](docs/MANUALE_INSTALLATORE.html) *(apri nel browser → Stampa / Salva PDF)*
+  * 🇬🇧 [docs/INSTALLER_MANUAL.html](docs/INSTALLER_MANUAL.html)
+* 💾 **Firmware e Macchina a Stati:** [firmware/README.md](firmware/README.md) · [Macchina a stati e invarianti](firmware/docs/state-machine.md)
+* 🏭 **File di produzione:** progetto KiCad 9 nella root · Gerber e BOM/CPL JLCPCB in [`export/`](export/) · BOM interattiva in [`bom/ibom.html`](bom/ibom.html) · modello 3D STEP [`export/ESPGate.step`](export/ESPGate.step)
+
+---
 
 ## 📌 Stato del progetto
 
-* ✅ **Hardware:** il primo lotto (PCB + montaggio SMT da JLCPCB, revisione con **doppia anta** e **ricevitore RF**, vedi [Changelog](#-changelog)) è stato **prodotto e consegnato**.
-* ✅ **Firmware:** completo e **interamente provato a banco** sulla scheda prodotta (vedi [firmware/README.md](firmware/README.md)).
-* 🧪 **Prossimo passo:** prova sul campo con motori reali e cicli di durata.
-* 📬 **Interessato?** Apri una issue o contattami.
+* ✅ **Hardware (Rev. 1.0 — 2 ante + RF 4 canali):** prodotto e assemblato SMT da JLCPCB, verificato a banco e **collaudato sul campo in uso quotidiano** (installato il 27 dicembre 2026 su cancello scorrevole 300 W del 1991).
+* ✅ **Firmware (v1.0.0):** completo, verificato da 47 scenari automatici di simulazione C++ (controllo invarianti relè ogni 10 ms) e in servizio reale.
+* 📬 **Vuoi costruirlo o hai domande?** Apri una issue o lascia una ⭐ per seguire gli sviluppi!
 
 ---
 
-## 📝 Changelog
+## 🛡️ Scelte progettuali
 
-### Non rilasciato (rispetto alla v1.0)
+### Hardware pensato per i cavi sporchi del mondo reale
+* **Isolamento galvanico completo:** due moduli AC/DC isolati Mean Well (`IRM-05-5` per logica 5 V/3,3 V, `IRM-10-24` per relè e ingressi 24 V) più fresature fisiche sul PCB (`Edge.Cuts`) tra la sezione 230 V AC e la bassa tensione 24 V DC.
+* **Immune ad accoppiamenti AC e rimbalzi (provato su cavi del 1991!):** tutti e 6 gli ingressi di campo (`LTV-847S`) integrano una **soglia Zener da `10 V` (`BZT52C10`)** (taglia via ronzio e tensioni indotte su cavi paralleli alla 230 V), TVS `SMAJ26A`, filtro RC hardware da `4,7 µF`, debounce software, logica **NC** a sicurezza positiva su fotocellule/finecorsa e LED diagnostici a bordo (`P1 P2 LS1 LS2 B1 B2`).
+* **Sequenza relè anti-arco:** `MOTOR DIR` (`G5Q-14-DC24`) non commuta mai sotto carico (pausa garantita `≥ 2 s` a motore fermo); i relè di neutro (`NM` su `GPIO15` e `AUX` su `GPIO5` per anta 2) **chiudono per ultimi e aprono per primi**, protetti da reti snubber RC.
+* **Protezioni sostituibili:** tre fusibili `5×20 mm` (`FH1` 500 mA alimentatori, `FH3` 5 A motori/lampeggiante, `FH4` 500 mA ingressi 24 V) + varistori `14D471K` (`MOV`) su ingresso e uscite AC.
+* **Lampeggiante e AUX pulito:** SSR optoisolato `BC2223A` per il lampeggiante 230 V + relè `AUX` a contatto pulito (luce di cortesia, elettroserratura, switch manuale Home Assistant, oppure neutro anta 2 ponticellando `AUX COM` su `N`).
+* **Ricevitore 433,92 MHz a 4 canali a bordo:** modulo supereterodina `RC-RHCS-4CH` (KEELOQ HCS301 e EV1527/RT1530, fino a 20 telecomandi) con connettore `SMA` per antenna esterna (`ANT1`) e tasto `RADIO LEARN`.
 
-* ➕ **Supporto cancello a doppia anta:**
-  * L'uscita `AUX` a `triac` è stata sostituita da un `relè`, ed è stato aggiunto un ulteriore `relè` + `fotoaccoppiatore` per pilotare la seconda anta.
-  * Le due ante condividono lo stesso relè `MOTOR DIR`, quindi vanno sempre nel verso stabilito da come è collegata la fase: anta 1 oraria / anta 2 antioraria (standard), oppure anta 1 oraria / anta 2 oraria.
-  * Il ritardo tra le due ante è **programmabile**.
-  * I cavi di direzione dei due motori sono collegati **in parallelo** (fase), mentre ogni anta ha il **proprio relè di neutro**: l'anta 1 usa il relè di neutro dedicato (`GPIO15`), l'anta 2 usa il relè `AUX` (`GPIO5`) con `AUX COM` collegato a `N`.
-* 📡 **Ricevitore telecomando RF:**
-  * Aggiunto un [modulo ricevitore `433.92 MHz` a 4 canali rolling code](https://rf-modules.com/433-92-Receiver-Module-with-on-board-decoding-RC-RHCS-4CH-p244180431) con decodifica a bordo.
-  * Connettore `SMA` sul PCB per l'antenna esterna.
-  * I `4` canali RF sono collegati a GPIO dell'ESP32 indipendenti, non in parallelo ai pulsanti.
-* 📍 **Pinout:** aggiornato allo schema elettrico attuale.
-* 💾 **Firmware:** anta singola e doppia, modalità delle fotocellule (blocca / inverti / attesa), apertura pedonale, chiusura automatica, modalità `AUX`, cablaggio configurabile, pagina web di configurazione protetta da password, bot Telegram con configurazione guidata della chat, integrazione con Home Assistant.
+### Firmware costruito come un elettrodomestico
+* **Macchina a stati in C++ puro (`gate_logic`):** nessuna dipendenza ESPHome/Arduino, testata sul PC (`make -C firmware/test test`) con verifica rigorosa degli invarianti dei relè ogni 10 ms.
+* **1 o 2 ante:** ritardi di apertura/chiusura programmabili, tempi per singola anta, stima della posizione a metà corsa e 3 modalità di finecorsa (*Solo a tempo*, *Comuni NC*, *Uno per anta*).
+* **Sicurezza evoluta:** modalità indipendenti per fotocellula e direzione (*Disabilitata*, *Blocca*, *Inverti*, *Inverti a fascio libero / Pausa e ripresa*), pre-lampeggio, protezione timeout di corsa (sospende l'autochiusura in caso di anomalia) e apertura pedonale a tempo.
+* **Web UI senza app né cloud:** pagina single-file compressa in flash, funziona come **captive portal** (`espgate-xxxxxx`, ingresso diretto sull'AP; login `admin` sul Wi-Fi di casa); consente di invertire direzione motore e finecorsa via software senza staccare un filo.
+* **Home Assistant e Telegram:**
+  * API ESPHome cifrata: entità `Cover`, pulsanti `Apertura pedonale` e `Apri-Chiudi o Inverti`, switch `AUX`, tutti i 10 ingressi, segnale Wi-Fi (RSSI), **uptime totale e contatori commutazioni relè persistenti in NVS**, uptime dall'ultimo avvio, motivo ultimo riavvio e diagnostica RAM.
+  * Bot Telegram su task FreeRTOS dedicato (TLS keep-alive, ricerca guidata della chat dalla Web UI, risposte immediate ai comandi + esito a fine corsa, notifiche configurabili).
 
 ---
 
-## 🏗️ Architettura del sistema
+## 🏗️ Mappa scheda e architettura
+
+<p align="center">
+  <img src="docs/pcb-top.png" alt="Vista dall'alto ESPGate v1.0" width="90%">
+</p>
+
+<details>
+<summary><b>Apri Architettura di sistema e Disegno meccanico</b></summary>
 
 ![Architettura ESPGate](docs/architecture.svg)
 
----
+* 🔩 **Fissaggio:** `4×` viti **M4** su griglia `138 × 100 mm`.
+* 📏 **Dimensioni PCB:** `150 × 111 mm` — entra in una scatola stagna standard **Gewiss GW44207** (`190 × 140 × 70 mm`, IP56).
 
-## ✨ Caratteristiche hardware principali
-
-* 🧠 **MCU e debug:** `ESP32-S3-WROOM-1` con pulsanti `FLASH`, `RESET` e `CONFIG`, header UART a bordo (`TX`/`RX`) e LED `STATUS`.
-* 🔋 **Alimentazione isolata:** due moduli AC/DC Mean Well `IRM` isolati che separano il dominio campo `24V` dal dominio logico `3.3V`.
-* ⚙️ **Pilotaggio motore 230V AC (`MOTOR`):**
-  * Relè di potenza `AgSnO2` con interblocco hardware (`MOTOR PWR` + `MOTOR DIR`) per il comando Apre/Chiude (`AP` / `CH` / `COM`).
-  * Reti snubber RC sui contatti dei relè per sopprimere gli archi induttivi del motore.
-* 🚨 **Uscite ausiliarie 230V AC (`LAMP` / `AUX`):**
-  * Relè a stato solido optoisolato (SSR `BC2223A`) per il lampeggiante (`LAMPEGGIANTE`).
-  * Uscita relè `AUX` per un carico ausiliario (luce di cortesia / elettroserratura) oppure, con `AUX COM` collegato a `N`, come relè di neutro dell'anta 2.
-* 🛡️ **Protezioni e distanze di isolamento:**
-  * Fusibili sostituibili dedicati `5×20 mm`: `FH1` all'ingresso degli alimentatori, `FH3` sui motori, `FH4` sulla alimentazione `+24V` di fotocellule e ingressi.
-  * Varistori a ossido metallico `14D471K` (`MOV`) sull'ingresso di rete e sugli stadi di uscita AC.
-  * Fresature fisiche del PCB (`Edge.Cuts`) tra le sezioni `230V AC` e a bassa tensione.
-* 🔌 **6× ingressi di campo 24V optoisolati (`LTV-847S`):**
-  * Ingressi isolati galvanicamente con LED diagnostici a bordo (`P1`, `P2`, `L1`, `L2`, `B1`, `B2`):
-    * **Fotocellule (`PHOTOC`):** `P1`, `P2`
-    * **Finecorsa (`LIMIT SW`):** `L1` (Apre), `L2` (Chiude)
-    * **Pulsanti (`BUTTONS`):** `B1` (Passo-passo / Apre), `B2` (Chiude / Pedonale)
-  * Morsetti di uscita `+24V` dedicati (`+24V INPUTS`) per alimentare fotocellule e contatti puliti.
-* 📦 **Contenitore:** entra in una scatola di derivazione standard **Gewiss GW44207** (`190 × 140 × 70 mm`) IP56 tramite una piastra adattatrice stampata in 3D.
+![Disegno meccanico ESPGate](docs/mechanical.png)
+</details>
 
 ---
 
 ## 🔩 Panoramica dei morsetti
 
-* 🔌 **J1 (`AC IN`):** ingresso di rete `230V AC 50Hz` (`L`, `N`, `PE`) protetto da `FH1` (ingresso alimentatori) + `MOV`.
-* ⚙️ **J2 (`MOTOR`):** uscita motore monofase `230V AC` (`COM`, `OPEN`, `CLOSE`, `PE`) con interblocco hardware e snubber.
-* 🚨 **J3 (`LAMP / AUX`):** uscita SSR `230V AC` per il lampeggiante (`LAMP`) e uscita relè `AUX` (neutro dell'anta 2 se `AUX COM` è collegato a `N`).
-* 🔋 **J4 (`+24V INPUTS`):** alimentazione sensori `24V DC` isolata (`-`, `-`, `+24`, `+24`).
-* 👁️ **J5 (`PHOTOC`):** ingressi fotocellule optoisolati (`C`, `1`, `2` → `P1`, `P2`).
-* 🛑 **J6 (`LIMIT SW`):** ingressi finecorsa apre/chiude optoisolati (`C`, `1`, `2` → `L1`, `L2`).
-* 🔘 **J7 (`BUTTONS`):** ingressi pulsanti a parete optoisolati (`C`, `1`, `2` → `B1`, `B2`).
+| Morsettiera | Dominio | Morsetti (sx → dx) | Funzione |
+|---|---|---|---|
+| **J1 (`AC IN`)** | `230 V AC` | `L` · `N` · `PE` | Ingresso rete 230 V AC 50 Hz (`FH1` 500 mA alimentatori, `FH3` 5 A motori, `MOV`) |
+| **J2 (`MOTOR 1`)** | `230 V AC` | `PE` · `NM` · `DIR1` · `DIR2` | Terra motore 1, neutro commutato (`NM`) e fasi direzione (condensatore tra `DIR1`–`DIR2`) |
+| **J3 (`OUT / AUX`)** | `230 V AC` | `N` · `LAMP` · `COM` · `NO` | Lampeggiante (`N` + `LAMP` SSR) e relè pulito `AUX` (ponticello `N → COM` per neutro anta 2) |
+| **J5 (`+24V INPUTS`)** | `24 V DC` | `-` · `-` · `+24` · `+24` | Alimentazione 24 V DC isolata per fotocellule (max 250 mA, protetta da `FH4` 500 mA) |
+| **J6 (`PHOTOC`)** | `24 V DC` | `C` · `1` · `2` | Ingressi fotocellule **NC** optoisolati (`P1`, `P2`) |
+| **J7 (`LIMIT SW`)** | `24 V DC` | `C` · `1` · `2` | Ingressi finecorsa **NC** optoisolati (`L1`, `L2`) |
+| **J8 (`BUTTONS`)** | `24 V DC` | `C` · `1` · `2` | Ingressi pulsanti a muro **NO** optoisolati (`B1`, `B2`) |
 
----
-
-## 📍 Mappa pin ESP32-S3
+<details>
+<summary><b>Apri Mappa pin completa ESP32-S3</b></summary>
 
 * 📤 **Uscite:**
-  * `GPIO16` (`ESP_REL_MOT_PWR`, attivo `HIGH`): relè di attivazione fase motore (`MOTOR PWR`).
-  * `GPIO7` (`ESP_REL_DIR`, attivo `HIGH`): relè di direzione (`MOTOR DIR`), condiviso dalle due ante.
-  * `GPIO15` (`ESP_N_MOT1`, attivo `HIGH`): relè di neutro del motore 1 / anta 1.
-  * `GPIO6` (`ESP_LAMP`, attivo `HIGH`): SSR del lampeggiante (`LAMP`).
-  * `GPIO5` (`ESP_AUX`, attivo `HIGH`): relè `AUX`, usato come relè di neutro dell'anta 2 quando `AUX COM` è collegato a `N`.
-  * `GPIO4` (`ESP_LED_GR`, attivo `HIGH`): LED verde di stato a bordo (`STATUS`).
+  * `GPIO16` (`ESP_REL_MOT_PWR`, attivo `HIGH`): relè abilitazione fase motore (`MOTOR L PWR`).
+  * `GPIO7` (`ESP_REL_DIR`, attivo `HIGH`): relè direzione condiviso (`MOT DIR`).
+  * `GPIO15` (`ESP_N_MOT1`, attivo `HIGH`): relè neutro anta 1 (`MOTOR N PWR`).
+  * `GPIO6` (`ESP_LAMP`, attivo `HIGH`): SSR lampeggiante (`LAMP`).
+  * `GPIO5` (`ESP_AUX`, attivo `HIGH`): relè `AUX` (neutro anta 2 se `AUX COM` è ponticellato su `N`).
+  * `GPIO4` (`ESP_LED_GR`, attivo `HIGH`): LED verde `STATUS`.
 * 📥 **Ingressi:**
-  * `GPIO9` (`ESP_IN_FOTOC_1`, attivo `LOW`): fotocellula 1 (`P1`).
-  * `GPIO10` (`ESP_IN_FOTOC_2`, attivo `LOW`): fotocellula 2 (`P2`).
-  * `GPIO12` (`ESP_IN_LIMIT_1`, attivo `LOW`): finecorsa 1 (`L1`).
-  * `GPIO11` (`ESP_IN_LIMIT_2`, attivo `LOW`): finecorsa 2 (`L2`).
-  * `GPIO38` (`ESP_IN_BTN_1`, attivo `LOW`): pulsante 1 (`B1`).
-  * `GPIO39` (`ESP_IN_BTN_2`, attivo `LOW`): pulsante 2 (`B2`).
-  * `GPIO13` (`SW3`, attivo `LOW`): pulsante `CONFIG` a bordo. Tenuto premuto `15 s` (cancello fermo) fa il factory reset: cancella Wi-Fi di casa, impostazioni e Telegram e riaccende l'AP di configurazione `ESPGate`.
-* 📡 **Ricevitore RF (`J9`, `4` canali indipendenti, non in parallelo ai pulsanti):**
-  * `GPIO14` (`RF_CH1`), `GPIO21` (`RF_CH2`), `GPIO40` (`RF_CH3`), `GPIO41` (`RF_CH4`), ciascuno con pull-up da `10 kΩ` a `3.3V`.
+  * `GPIO9` / `GPIO10` (attivo `LOW` = NC aperto): Fotocellula 1 (`P1`) / Fotocellula 2 (`P2`).
+  * `GPIO12` / `GPIO11` (attivo `LOW` = NC aperto): Finecorsa 1 (`LS1`) / Finecorsa 2 (`LS2`).
+  * `GPIO38` / `GPIO39` (attivo `HIGH` = NO chiuso): Pulsante 1 (`B1`) / Pulsante 2 (`B2`).
+  * `GPIO13` (`SW3`, `ESP CONF`, attivo `LOW`): **5 s** accende AP `espgate-xxxxxx` per 10 min; **15 s** (a cancello fermo) fa il factory reset.
+* 📡 **Ricevitore RF (`J9`, 4 canali indipendenti, pull-up `10 kΩ` a `3,3 V`):**
+  * `GPIO14` (`RF1`), `GPIO21` (`RF2`), `GPIO40` (`RF3`), `GPIO41` (`RF4`), più `SW4` (`RADIO LEARN`).
 * 🔌 **UART di debug (`J4`):**
-  * `GPIO0` (`SW1`, attivo `LOW`): pulsante `FLASH` / modalità boot a bordo.
-  * `GPIO43` (`TXD0`) / `GPIO44` (`RXD0`): header UART a 3.3V (resistenze serie di protezione da `330 Ω`).
+  * `GPIO0` (`SW1`, `FLASH`) · `EN` (`SW2`, `RESET`) · `GPIO43` (`TXD0`) · `GPIO44` (`RXD0`, resistenze serie `330 Ω`).
+</details>
 
 ---
 
-## 🚀 Avvio rapido (ESPHome)
+## 🚀 Avvio rapido
 
-* **1. Flash:** collega un adattatore USB-UART a `3.3V` all'header `ESP` (`+`, `-`, `RX`, `TX`), tieni premuto `FLASH` e premi `RESET`.
-* **2. Configura:** compila `firmware/secrets.yaml` (`api_key`, `ap_password`, `ui_password`) e flasha `firmware/espgate.yaml`. Collegati all'AP Wi-Fi `ESPGate`, apri la pagina di configurazione (sull'AP non chiede login; dal Wi-Fi di casa: utente `admin`, password `ui_password`), inserisci il Wi-Fi di casa (2,4 GHz, "Salva e collega": la pagina conferma il collegamento e mostra il nuovo IP; se non riesce l'AP torna) e imposta tempi di corsa, cablaggio e ingressi. Dettagli in [firmware/README.md](firmware/README.md).
-* **3. Test a banco:** verifica finecorsa (`L1`, `L2`) e fotocellule (`P1`, `P2`) tramite i LED diagnostici a bordo prima di collegare i cavi del motore a `230V AC`.
+1. **Flash:** collega un adattatore USB-UART a `3,3 V` sull'header `ESP` (`-`, `RX`, `TX`), tieni premuto `FLASH`, premi `RESET`, compila `firmware/secrets.yaml` (`api_key`, `ap_password`, `ui_password`) e lancia:
+   ```bash
+   cd firmware && .venv/bin/esphome run espgate.yaml --device /dev/ttyUSB0
+   ```
+   *(Tutti gli aggiornamenti successivi si fanno via Wi-Fi in OTA.)*
+2. **Configura dal telefono:** collegati al Wi-Fi `espgate-xxxxxx` → la pagina di configurazione si apre da sola (oppure vai su `http://192.168.4.1`) → imposta tipologia, cablaggio, ingressi e, se vuoi, Wi-Fi di casa e Telegram.
+3. **Collaudo sicuro:** segui la checklist passo-passo nel **[Manuale dell'Installatore](docs/MANUALE_INSTALLATORE.html)** (verifica fotocellule e finecorsa a mano prima di alimentare il motore).
 
 ---
 
-## 📜 Disclaimer e licenza
+## 📜 Licenza e Disclaimer
 
-* **Licenza:** CERN Open Hardware Licence v2 - Permissive (`CERN-OHL-P`) / `MIT`.
+* **Licenza:** Hardware sotto **CERN Open Hardware Licence v2 - Permissive (`CERN-OHL-P`)**; Firmware sotto **MIT**.
 * **Responsabilità:** fornito così com'è, per scopi didattici e fai-da-te; l'autore non si assume alcuna responsabilità per lesioni personali, danni a cose o conformità normativa.
-
----
-
-## 📐 Meccanica
-
-* 🔩 **Fissaggio:** si fissa con `4×` viti **M4**, una per ogni angolo.
-* 📏 **Dimensioni scheda:** `150 × 111 mm`, fori di fissaggio su una griglia di `138 × 100 mm`.
-
-![Disegno meccanico ESPGate](docs/mechanical.png)

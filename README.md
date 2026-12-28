@@ -1,153 +1,150 @@
-<p align="right">🇬🇧 English · <a href="README_IT.md">🇮🇹 Italiano</a></p>
+<p align="right">🇬🇧 <b>English</b> · <a href="README_IT.md">🇮🇹 Italiano</a></p>
 
 <h1 align="center">⛩️ ESPGate v1.0</h1>
 
-<h2 align="center">⏳ Built to last 10 years.<br>Isolated. Surge-protected. Local-first.</h2>
-
-<p align="center"><b>Native ESPHome / Home Assistant 230V AC Gate &amp; Roller Shutter Controller</b></p>
+<h3 align="center">Built to last 10 years. Isolated. Surge-protected. Local-first.<br>An industrial-grade ESP32-S3 / ESPHome controller for 230 V AC sliding &amp; swing gates.</h3>
 
 <p align="center">
-  <img src="docs/render-2.png" alt="ESPGate v1.0 3D Render - Bottom" height="400"><br>
-  <img src="docs/render-1.png" alt="ESPGate v1.0 3D Render - Top" height="400">
+  <img src="https://img.shields.io/badge/status-field--proven-2ecc71?style=for-the-badge" alt="Status: Field-Proven">
+  <img src="https://img.shields.io/badge/MCU-ESP32--S3-145ea8?style=for-the-badge" alt="ESP32-S3">
+  <img src="https://img.shields.io/badge/ESPHome-Home%20Assistant-41bdf5?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Home Assistant">
+  <img src="https://img.shields.io/badge/load-230V%20AC%20%C2%B7%201--2%20leaves-d97706?style=for-the-badge" alt="230V AC 1-2 Leaves">
+  <img src="https://img.shields.io/badge/RF-433.92%20MHz%20Rolling%20Code-7c3aed?style=for-the-badge" alt="433.92 MHz Rolling Code">
+  <img src="https://img.shields.io/badge/license-CERN--OHL--P%20%2F%20MIT-555?style=for-the-badge" alt="License">
 </p>
 
-> 💡 *Install it once. Forget it. Your gate just works—through thunderstorms, power surges and a decade of daily cycles.*
+<p align="center">
+  <img src="docs/render-1.png" alt="ESPGate v1.0 3D Render - Front" width="49%">
+  <img src="docs/render-2.png" alt="ESPGate v1.0 3D Render - Rear" width="49%">
+</p>
 
-* 🧠 **Platform:** Custom `150 × 110 mm` PCB built around an `ESP32-S3-WROOM-1` for native ESPHome integration.
-* ⚙️ **Target Load:** Single-phase `230V AC` sliding/swing gates (**single or double leaf**) and garage roller shutters.
-* 🛡️ **Design Goal:** Industrial-grade mains isolation and surge protection in a single self-contained board—zero external relay modules or floating power supplies.
-* ⚙️ **Motors:** up to `2×` single-phase `230V AC` motors (open/close), one per leaf.
-* 📥 **Inputs:** opto-isolated `24V` (photocells, limit switches, push-buttons) plus a `433.92 MHz` rolling-code RF receiver (`4` channels).
-* 📤 **Outputs:** motor phase + direction relays, a neutral relay per leaf, `230V AC` flashing beacon (SSR) and a free-contact auxiliary relay (`AUX`).
+> 🏆 **Field-Proven on a 1991 Gate:** Installed in production on **December 27, 2026** on a **1991 300 W sliding gate** whose old wiring suffered constant phantom triggers from contact bounce and mains AC coupling along shared ducts. ESPGate's 24 V Zener-threshold opto-isolated inputs, RC hardware filtering, and snubber-protected neutral-switching relays cured every single glitch on day one—zero clouds, zero hacks, rock-solid operation.
 
 ---
 
-## 🤔 Why Yet Another Gate Controller?
+## ⚡ Why ESPGate?
 
-* ❌ **The DIY Problem:** Cobbling consumer DIN-rail Wi-Fi relays with external `24V` PSUs and shared grounds leads to ESP32 brownouts, welded relay contacts, or fried GPIOs after the first thunderstorm.
-* 🔒 **The Commercial Problem:** Traditional gate boards handle high voltage well, but trap you in proprietary remotes or clunky cloud bridges.
-* ✅ **The ESPGate Solution:** Full galvanic isolation, dedicated surge protection, and hardware-interlocked relays paired with local-first ESPHome firmware.
+| Feature | Commercial Gate Board | DIY Shelly / DIN Relay Hack | **⛩️ ESPGate v1.0** |
+|---|---|---|---|
+| **230 V Motor Interlock &amp; Snubbers** | ✅ Yes | ⚠️ Fragile / welded contacts | ✅ Hardware interlock + neutral-first switching + RC snubbers |
+| **Noise-Immune 24 V Inputs** | ✅ Yes | ❌ Ghost triggers on long cables | ✅ Galvanic optos + **10 V Zener threshold** + TVS + RC filter |
+| **Native Home Assistant &amp; Local UI** | ❌ Cloud bridges / dry contacts | ✅ Yes | ✅ Native encrypted ESPHome API + captive-portal Web UI |
+| **433.92 MHz Rolling-Code Remotes** | 🔒 Proprietary / pricey | ❌ External receiver needed | ✅ Built-in 4-ch `RC-RHCS-4CH` (KEELOQ + EV1527, 20 remotes) |
+| **100% Offline Autonomy** | ✅ Yes | ⚠️ Often depends on HA | ✅ Full standalone FSM (works with Wi-Fi &amp; HA offline) |
+| **Open Hardware &amp; Repairable** | ❌ Black box | ✅ Modular | ✅ Full KiCad 9 files, Gerbers, BOM, STEP &amp; host-tested C++ |
 
 > ⚠️ **HIGH VOLTAGE SAFETY WARNING**
-> * Operates directly on lethal **230V AC mains voltage**. Always disconnect power at the main breaker before wiring or servicing.
-> * Open-hardware DIY project without commercial CE certification—intended for experienced makers or installation by qualified personnel inside an IP56/IP65 enclosure.
+> * Operates directly on lethal **230 V AC mains voltage**. Always disconnect power at the upstream breaker/RCD before wiring or servicing.
+> * Open-hardware DIY project without commercial CE certification—intended for experienced makers or qualified installers inside an IP56/IP65 enclosure.
+
+---
+
+## 📖 Documentation &amp; Downloads
+
+* 🔧 **Printable Installer Manual (wiring diagrams, phone setup, troubleshooting):**
+  * 🇬🇧 [docs/INSTALLER_MANUAL.html](docs/INSTALLER_MANUAL.html) *(open in any browser → Print / Save PDF)*
+  * 🇮🇹 [docs/MANUALE_INSTALLATORE.html](docs/MANUALE_INSTALLATORE.html)
+* 💾 **Firmware &amp; State Machine:** [firmware/README.md](firmware/README.md) · [State Machine &amp; Invariants](firmware/docs/state-machine.md)
+* 🏭 **Manufacturing Files:** KiCad 9 project in repo root · Gerbers &amp; JLCPCB BOM/CPL in [`export/`](export/) · Interactive BOM in [`bom/ibom.html`](bom/ibom.html) · 3D STEP model [`export/ESPGate.step`](export/ESPGate.step)
 
 ---
 
 ## 📌 Project Status
 
-* ✅ **Hardware:** the first batch (PCB + SMT assembly from JLCPCB, revision with **double-leaf support** and **RF receiver**, see [Changelog](#-changelog)) has been **produced and delivered**.
-* ✅ **Firmware:** feature-complete and **fully bench-tested** on the produced board (see [firmware/README.md](firmware/README.md)).
-* 🧪 **Next step:** field test with real motors and long-run cycles.
-* 🖼️ **Note:** some sections below (renders, terminals, architecture) may still describe the previous single-leaf revision.
-* 📬 **Interested?** Open an issue or get in touch.
+* ✅ **Hardware (Rev. 1.0 — 2-leaf + 4-ch RF):** Produced &amp; SMT-assembled by JLCPCB, bench-verified, and **field-proven in daily operation** (installed Dec 27, 2026 on a 1991 300 W sliding gate).
+* ✅ **Firmware (v1.0.0):** Complete, host-tested (47 automated C++ simulator scenarios verifying relay safety invariants every 10 ms), running in production.
+* 📬 **Building one or have questions?** Open an issue or drop a ⭐ to follow the project!
 
 ---
 
-## 📝 Changelog
+## 🛡️ Engineering Highlights
 
-### Unreleased (since v1.0)
+### Hardware built for real-world dirty cables
+* **Galvanic isolation end-to-end:** Dual isolated Mean Well AC/DC modules (`IRM-05-5` for 5 V/3.3 V logic, `IRM-10-24` for 24 V relays &amp; field inputs) plus milled `Edge.Cuts` creepage slots separating 230 V AC from 24 V DC.
+* **Built to reject AC coupling &amp; bounce (tested on 1991 cabling!):** All 6 field inputs (`LTV-847S` optocouplers) feature a **`10 V` Zener threshold (`BZT52C10`)**, `SMAJ26A` TVS surge protection, `4.7 µF` hardware RC filtering, software debounce, fail-safe **NC** photocells/limits, and onboard diagnostic LEDs (`P1 P2 LS1 LS2 B1 B2`).
+* **Zero-arc relay sequencing:** `MOTOR DIR` (`G5Q-14-DC24`) never switches under load (`≥ 2 s` guaranteed off-time); the neutral relays (`NM` on `GPIO15`, and `AUX` on `GPIO5` for Leaf 2) **close last and open first** with RC snubbers taking the inductive turn-off spike.
+* **Replaceable protection:** Three `5×20 mm` fuses (`FH1` 500 mA logic/PSUs, `FH3` 5 A motors/beacon, `FH4` 500 mA 24 V inputs) + `14D471K` MOVs on AC input and outputs.
+* **Flashing beacon &amp; dry AUX:** Opto-isolated `BC2223A` SSR for 230 V beacon + voltage-free `AUX` relay (courtesy light, electric lock, manual Home Assistant switch, or Leaf 2 neutral when `AUX COM` is jumpered to `N`).
+* **4-Channel 433.92 MHz RF on board:** Superheterodyne `RC-RHCS-4CH` receiver (KEELOQ HCS301 &amp; EV1527/RT1530, up to 20 remotes) with `SMA` external antenna connector (`ANT1`) and `RADIO LEARN` button.
 
-* ➕ **Double-leaf gate support:**
-  * The `AUX` `triac` output was replaced with a `relay`, and an extra `relay` + `optocoupler` were added to drive a second leaf.
-  * Both leaves share the same `MOTOR DIR` relay, so they always move in the direction set by how the phase is wired: leaf 1 clockwise / leaf 2 counter-clockwise (standard), or leaf 1 clockwise / leaf 2 clockwise.
-  * The delay between the two leaves is **programmable**.
-  * The direction wires of the two motors are wired **in parallel** (phase), while each leaf has its **own neutral relay**: leaf 1 uses the dedicated neutral relay (`GPIO15`), leaf 2 uses the `AUX` relay (`GPIO5`) with `AUX COM` wired to `N`.
-* 📡 **RF remote receiver:**
-  * Added a [`433.92 MHz` 4-channel rolling-code receiver module](https://rf-modules.com/433-92-Receiver-Module-with-on-board-decoding-RC-RHCS-4CH-p244180431) with on-board decoding.
-  * `SMA` connector on the PCB for an external antenna.
-  * The `4` RF channels are wired to independent ESP32 GPIOs, not in parallel with the push-buttons.
-* 📍 **Pinout:** updated to the current schematic.
-* 💾 **Firmware:** single and double leaf, photocell modes (block / reverse / wait), pedestrian opening, auto-close, `AUX` modes, configurable wiring, web configuration page protected by a password, Telegram bot with guided chat setup, Home Assistant integration.
+### Firmware engineered like an appliance
+* **Pure C++ State Machine (`gate_logic`):** Zero ESPHome/Arduino dependencies, verified on your PC (`make -C firmware/test test`) with strict 10 ms relay-safety invariant checks.
+* **1 or 2 Leaves:** Staggered open/close delays, per-leaf travel times, mid-travel position estimation, and 3 limit-switch modes (*None/timed*, *Shared NC*, *One per leaf*).
+* **Smart Safety:** Per-photocell &amp; per-direction modes (*Disabled*, *Block*, *Reverse*, *Wait-until-clear / Pause &amp; resume*), configurable pre-flash, travel timeout protection (auto-disables auto-close on fault), and timed pedestrian opening.
+* **Zero-friction Web UI:** Gzipped single-page app served straight from flash; acts as a **captive portal** (`espgate-xxxxxx`, no login on setup AP; HTTP Basic auth on home Wi-Fi); swap motor `DIR` or limit inputs in software without touching a screwdriver.
+* **Home Assistant &amp; Telegram:**
+  * Encrypted ESPHome API: `Cover` entity, `Pedestrian` &amp; `Open-Close / Reverse` command buttons, `AUX` switch, all 10 inputs, Wi-Fi RSSI, **persistent NVS lifetime uptime &amp; relay cycle counters**, boot uptime, reset reason &amp; free heap diagnostics.
+  * Dedicated FreeRTOS Telegram task (keep-alive TLS, guided chat discovery from the Web UI, instant command replies + end-of-travel status, configurable alerts).
 
 ---
 
-## 🏗️ System Architecture
+## 🏗️ Board Layout &amp; System Architecture
 
+<p align="center">
+  <img src="docs/pcb-top.png" alt="ESPGate v1.0 Top View" width="90%">
+</p>
+
+<details>
+<summary><b>Click to view System Architecture &amp; Mechanical Drawing</b></summary>
 
 ![ESPGate Architecture](docs/architecture.svg)
 
+* 🔩 **Mounting:** `4×` **M4** corner holes on a `138 × 100 mm` grid.
+* 📏 **Board Size:** `150 × 111 mm` — fits a standard **Gewiss GW44207** (`190 × 140 × 70 mm`, IP56) enclosure.
 
----
-
-## ✨ Key Hardware Features
-
-* 🧠 **MCU & Debug:** `ESP32-S3-WROOM-1` with `FLASH`, `RESET`, and `CONFIG` tactile buttons, onboard UART header (`TX`/`RX`), and `STATUS` LED.
-* 🔋 **Isolated Power:** Dual isolated Mean Well `IRM` AC/DC modules separating the `24V` field domain from the `3.3V` logic domain.
-* ⚙️ **230V AC Motor Drive (`MOTOR`):**
-  * Hardware-interlocked `AgSnO2` power relays (`MOTOR PWR` + `MOTOR DIR`) for Open/Close control (`AP` / `CH` / `COM`).
-  * RC snubber networks across relay contacts to suppress inductive motor arcing.
-* 🚨 **230V AC Auxiliary Outputs (`LAMP` / `AUX`):**
-  * Opto-isolated Solid-State Relay (`BC2223A` SSR) for the flashing beacon (`LAMPEGGIANTE`).
-  * `AUX` relay output for an auxiliary load (courtesy light / electric lock) or, with `AUX COM` wired to `N`, as the neutral relay of leaf 2.
-* 🛡️ **Protection & Creepage:**
-  * Dedicated `5×20 mm` replaceable fuses: `FH1` on the power supplies input, `FH3` on the motors, `FH4` on the `+24V` supply of photocells and inputs.
-  * `14D471K` Metal Oxide Varistors (`MOV`) on AC mains input and output stages.
-  * Physical PCB milling slots (`Edge.Cuts`) between `230V AC` and low-voltage sections.
-* 🔌 **6× Opto-Isolated 24V Field Inputs (`LTV-847S`):**
-  * Galvanically isolated inputs with onboard diagnostic LEDs (`P1`, `P2`, `L1`, `L2`, `B1`, `B2`):
-    * **Photocells (`PHOTOC`):** `P1`, `P2`
-    * **Limit Switches (`LIMIT SW`):** `L1` (Open), `L2` (Close)
-    * **Push-Buttons (`BUTTONS`):** `B1` (Step-by-Step / Open), `B2` (Close / Pedestrian)
-  * Dedicated `+24V` output terminals (`+24V INPUTS`) to power photocells and dry-contact switches.
-* 📦 **Enclosure Fit:** Fits inside a standard **Gewiss GW44207** (`190 × 140 × 70 mm`) IP56 junction box via a 3D-printed adapter plate.
+![ESPGate mechanical drawing](docs/mechanical.png)
+</details>
 
 ---
 
 ## 🔩 Terminal Block Overview
 
-* 🔌 **J1 (`AC IN`):** `230V AC 50Hz` mains input (`L`, `N`, `PE`) protected by `FH1` (power supplies input) + `MOV`.
-* ⚙️ **J2 (`MOTOR`):** `230V AC` single-phase motor output (`COM`, `OPEN`, `CLOSE`, `PE`) with hardware interlock and snubbers.
-* 🚨 **J3 (`LAMP / AUX`):** `230V AC` SSR output for the flashing beacon (`LAMP`) and `AUX` relay output (leaf 2 neutral when `AUX COM` is wired to `N`).
-* 🔋 **J4 (`+24V INPUTS`):** Isolated `24V DC` sensor supply (`-`, `-`, `+24`, `+24`).
-* 👁️ **J5 (`PHOTOC`):** Opto-isolated photocell inputs (`C`, `1`, `2` → `P1`, `P2`).
-* 🛑 **J6 (`LIMIT SW`):** Opto-isolated open/close limit switch inputs (`C`, `1`, `2` → `L1`, `L2`).
-* 🔘 **J7 (`BUTTONS`):** Opto-isolated wall push-button inputs (`C`, `1`, `2` → `B1`, `B2`).
+| Terminal | Domain | Pins (L → R) | Function |
+|---|---|---|---|
+| **J1 (`AC IN`)** | `230 V AC` | `L` · `N` · `PE` | Mains 230 V AC 50 Hz input (`FH1` 500 mA PSU fuse, `FH3` 5 A motor fuse, `MOV`s) |
+| **J2 (`MOTOR 1`)** | `230 V AC` | `PE` · `NM` · `DIR1` · `DIR2` | Motor 1 earth, switched neutral (`NM`), and direction phases (keep run capacitor across `DIR1`–`DIR2`) |
+| **J3 (`OUT / AUX`)** | `230 V AC` | `N` · `LAMP` · `COM` · `NO` | Beacon (`N` + `LAMP` SSR) &amp; dry `AUX` relay (jumper `N → COM` for Leaf 2 neutral in 2-leaf mode) |
+| **J5 (`+24V INPUTS`)** | `24 V DC` | `-` · `-` · `+24` · `+24` | Isolated 24 V DC field supply for photocells (max 250 mA, protected by `FH4` 500 mA) |
+| **J6 (`PHOTOC`)** | `24 V DC` | `C` · `1` · `2` | Opto-isolated **NC** photocell inputs (`P1`, `P2`) |
+| **J7 (`LIMIT SW`)** | `24 V DC` | `C` · `1` · `2` | Opto-isolated **NC** limit switch inputs (`L1`, `L2`) |
+| **J8 (`BUTTONS`)** | `24 V DC` | `C` · `1` · `2` | Opto-isolated **NO** wall push-button inputs (`B1`, `B2`) |
 
----
-## 📍 ESP32-S3 Pinout Map
+<details>
+<summary><b>Click to view full ESP32-S3 Pinout Map</b></summary>
 
 * 📤 **Outputs:**
-  * `GPIO16` (`ESP_REL_MOT_PWR`, Active `HIGH`): Motor phase activation relay (`MOTOR PWR`).
-  * `GPIO7` (`ESP_REL_DIR`, Active `HIGH`): Direction relay (`MOTOR DIR`), shared by both leaves.
-  * `GPIO15` (`ESP_N_MOT1`, Active `HIGH`): Neutral relay of motor 1 / leaf 1.
+  * `GPIO16` (`ESP_REL_MOT_PWR`, Active `HIGH`): Motor live enable relay (`MOTOR L PWR`).
+  * `GPIO7` (`ESP_REL_DIR`, Active `HIGH`): Shared direction relay (`MOT DIR`).
+  * `GPIO15` (`ESP_N_MOT1`, Active `HIGH`): Leaf 1 neutral relay (`MOTOR N PWR`).
   * `GPIO6` (`ESP_LAMP`, Active `HIGH`): Flashing beacon SSR (`LAMP`).
-  * `GPIO5` (`ESP_AUX`, Active `HIGH`): `AUX` relay, used as the neutral relay of leaf 2 when `AUX COM` is wired to `N`.
-  * `GPIO4` (`ESP_LED_GR`, Active `HIGH`): Onboard green status LED (`STATUS`).
+  * `GPIO5` (`ESP_AUX`, Active `HIGH`): `AUX` relay (Leaf 2 neutral when `AUX COM` is jumpered to `N`).
+  * `GPIO4` (`ESP_LED_GR`, Active `HIGH`): Green `STATUS` LED.
 * 📥 **Inputs:**
-  * `GPIO9` (`ESP_IN_FOTOC_1`, Active `LOW`): Photocell 1 (`P1`).
-  * `GPIO10` (`ESP_IN_FOTOC_2`, Active `LOW`): Photocell 2 (`P2`).
-  * `GPIO12` (`ESP_IN_LIMIT_1`, Active `LOW`): Limit switch 1 (`L1`).
-  * `GPIO11` (`ESP_IN_LIMIT_2`, Active `LOW`): Limit switch 2 (`L2`).
-  * `GPIO38` (`ESP_IN_BTN_1`, Active `LOW`): Push-button 1 (`B1`).
-  * `GPIO39` (`ESP_IN_BTN_2`, Active `LOW`): Push-button 2 (`B2`).
-  * `GPIO13` (`SW3`, Active `LOW`): Onboard `CONFIG` button. Hold for `15 s` (gate idle) for a factory reset: home Wi-Fi, settings and Telegram are erased and the `ESPGate` setup AP comes back.
-* 📡 **RF Receiver (`J9`, `4` independent channels, not in parallel with the buttons):**
-  * `GPIO14` (`RF_CH1`), `GPIO21` (`RF_CH2`), `GPIO40` (`RF_CH3`), `GPIO41` (`RF_CH4`), each with a `10 kΩ` pull-up to `3.3V`.
+  * `GPIO9` / `GPIO10` (Active `LOW` = NC open): Photocell 1 (`P1`) / Photocell 2 (`P2`).
+  * `GPIO12` / `GPIO11` (Active `LOW` = NC open): Limit 1 (`LS1`) / Limit 2 (`LS2`).
+  * `GPIO38` / `GPIO39` (Active `HIGH` = NO closed): Push-button 1 (`B1`) / Push-button 2 (`B2`).
+  * `GPIO13` (`SW3`, `ESP CONF`, Active `LOW`): Hold **5 s** to raise setup AP `espgate-xxxxxx` (10 min); hold **15 s** (gate idle) for factory reset.
+* 📡 **RF Receiver (`J9`, 4 independent channels, `10 kΩ` pull-ups to `3.3 V`):**
+  * `GPIO14` (`RF1`), `GPIO21` (`RF2`), `GPIO40` (`RF3`), `GPIO41` (`RF4`), plus `SW4` (`RADIO LEARN`).
 * 🔌 **Debug UART (`J4`):**
-  * `GPIO0` (`SW1`, Active `LOW`): Onboard `FLASH` / Boot mode button.
-  * `GPIO43` (`TXD0`) / `GPIO44` (`RXD0`): 3.3V UART header (`330 Ω` series protection resistors).
+  * `GPIO0` (`SW1`, `FLASH`) · `EN` (`SW2`, `RESET`) · `GPIO43` (`TXD0`) · `GPIO44` (`RXD0`, `330 Ω` series resistors).
+</details>
 
 ---
 
-## 🚀 Quick Start (ESPHome)
+## 🚀 Quick Start
 
-* **1. Flash:** Connect a `3.3V` USB-to-UART adapter to the `ESP` header (`+`, `-`, `RX`, `TX`), hold `FLASH`, and press `RESET`.
-* **2. Configure:** Fill `firmware/secrets.yaml` (`api_key`, `ap_password`, `ui_password`) and flash `firmware/espgate.yaml`. Join the `ESPGate` Wi-Fi AP, open the configuration page (no login on the AP; from the home Wi-Fi: user `admin`, password `ui_password`), enter the home Wi-Fi (2.4 GHz, "Salva e collega": the page confirms the connection and shows the new IP; if it fails the AP comes back) and set travel times, wiring and inputs. Details in [firmware/README.md](firmware/README.md).
-* **3. Bench Test:** Verify limit switches (`L1`, `L2`) and photocells (`P1`, `P2`) via onboard diagnostic LEDs before connecting `230V AC` motor leads.
-
----
-
-## 📜 Disclaimer & License
-
-* **License:** CERN Open Hardware Licence v2 - Permissive (`CERN-OHL-P`) / `MIT`.
-* **Liability:** Provided as-is for educational and DIY purposes; the author assumes no liability for personal injury, property damage, or regulatory compliance.
+1. **Flash:** Connect a `3.3 V` USB-to-UART adapter to header `ESP` (`-`, `RX`, `TX`), hold `FLASH`, press `RESET`, fill `firmware/secrets.yaml` (`api_key`, `ap_password`, `ui_password`), and run:
+   ```bash
+   cd firmware && .venv/bin/esphome run espgate.yaml --device /dev/ttyUSB0
+   ```
+   *(All subsequent updates run over Wi-Fi via OTA.)*
+2. **Configure from your phone:** Join Wi-Fi `espgate-xxxxxx` → the setup page opens automatically (or browse to `http://192.168.4.1`) → configure gate type, wiring, inputs, and optionally home Wi-Fi &amp; Telegram.
+3. **Commission safely:** Follow the step-by-step checklist in **[docs/INSTALLER_MANUAL.html](docs/INSTALLER_MANUAL.html)** (verify photocells &amp; limit switches by hand before powering the motor).
 
 ---
 
-## 📐 Mechanical
+## 📜 License &amp; Disclaimer
 
-* 🔩 **Mounting:** Secured by `4×` **M4** screws, one in each corner.
-* 📏 **Board Size:** `150 × 111 mm`, mounting holes on a `138 × 100 mm` grid.
-
-![ESPGate mechanical drawing](docs/mechanical.png)
+* **License:** Hardware under **CERN Open Hardware Licence v2 - Permissive (`CERN-OHL-P`)**; Firmware under **MIT**.
+* **Disclaimer:** Provided as-is for educational and DIY purposes; the author assumes no liability for personal injury, property damage, or regulatory compliance.

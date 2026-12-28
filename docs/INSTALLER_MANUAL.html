@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESPGate v1.0 — Installer Manual</title>
+<style>
+  :root {
+    --ink: #161c24;
+    --mut: #4b5868;
+    --line: #cfd8e3;
+    --bg: #f4f6f9;
+    --paper: #ffffff;
+    --acc: #145ea8;
+    --acc-bg: #eef5fc;
+    --danger: #b42318;
+    --danger-bg: #fef3f2;
+    --warn: #9a5b00;
+    --warn-bg: #fff8eb;
+    --ok: #137333;
+    --ok-bg: #edf7f0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .page {
+    max-width: 960px;
+    margin: 24px auto;
+    background: var(--paper);
+    padding: 36px 42px;
+    border-radius: 12px;
+    box-shadow: 0 2px 18px rgba(0,0,0,.07);
+  }
+  .langbar {
+    text-align: right;
+    font-size: 13px;
+    color: var(--mut);
+    margin: -14px 0 10px;
+  }
+  .langbar a { color: var(--acc); text-decoration: none; }
+  .langbar a:hover { text-decoration: underline; }
+  header.cover {
+    border-bottom: 3px solid var(--acc);
+    padding-bottom: 18px;
+    margin-bottom: 24px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+  }
+  header.cover h1 { margin: 0; font-size: 30px; color: var(--acc); letter-spacing: -.3px; }
+  header.cover .sub { margin: 4px 0 0; font-size: 16px; color: var(--mut); }
+  .meta { text-align: right; font-size: 13px; color: var(--mut); }
+  .meta b { color: var(--ink); }
+  .print-btn {
+    margin-top: 8px;
+    padding: 7px 14px;
+    background: var(--acc);
+    color: #fff;
+    border: 0;
+    border-radius: 6px;
+    font: 600 13px/1 inherit;
+    cursor: pointer;
+  }
+  h2 {
+    margin: 34px 0 12px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--line);
+    color: var(--acc);
+    font-size: 21px;
+    page-break-after: avoid;
+  }
+  h3 {
+    margin: 22px 0 8px;
+    font-size: 16.5px;
+    color: var(--ink);
+    page-break-after: avoid;
+  }
+  p { margin: 8px 0 10px; }
+  ul, ol { margin: 6px 0 12px; padding-left: 22px; }
+  li { margin-bottom: 5px; }
+  code, kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: #eef2f6;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: .92em;
+    color: #0e2a47;
+  }
+  .toc {
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 18px 0 24px;
+  }
+  .toc strong { display: block; margin-bottom: 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .6px; color: var(--mut); }
+  .toc ol { columns: 2; column-gap: 28px; margin: 0; }
+  .toc a { color: var(--acc); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+
+  .box {
+    border-radius: 8px;
+    padding: 13px 16px;
+    margin: 14px 0;
+    border-left: 5px solid var(--acc);
+    background: var(--acc-bg);
+    break-inside: avoid;
+  }
+  .box.danger { border-left-color: var(--danger); background: var(--danger-bg); }
+  .box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+  .box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+  .box-title { font-weight: 700; margin-bottom: 4px; display: block; }
+  .box.danger .box-title { color: var(--danger); }
+  .box.warn .box-title { color: var(--warn); }
+  .box.ok .box-title { color: var(--ok); }
+  .box .box-title { color: var(--acc); }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 18px;
+    font-size: 14px;
+    break-inside: avoid;
+  }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 8px 10px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #f1f5f9; font-weight: 700; color: #1e293b; }
+  tr:nth-child(even) td { background: #fafbfd; }
+
+  figure {
+    margin: 16px 0 20px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    text-align: center;
+    break-inside: avoid;
+  }
+  figure img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+    border-radius: 4px;
+  }
+  figure svg {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+  }
+  figcaption {
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--mut);
+    text-align: left;
+  }
+
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 12px 0;
+  }
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+    background: #fafbfd;
+    break-inside: avoid;
+  }
+  .card h4 { margin: 0 0 6px; font-size: 14.5px; color: var(--acc); }
+
+  .pill {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 700;
+    vertical-align: middle;
+  }
+  .pill.hv { background: #fde8e8; color: #9b1c1c; border: 1px solid #f8b4b4; }
+  .pill.lv { background: #e1effe; color: #1e429f; border: 1px solid #a4cafe; }
+  .pill.nc { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+  .pill.no { background: #def7ec; color: #03543f; border: 1px solid #84e1bc; }
+
+  .steps { counter-reset: st; list-style: none; padding-left: 0; }
+  .steps li {
+    counter-increment: st;
+    position: relative;
+    padding-left: 36px;
+    margin-bottom: 12px;
+  }
+  .steps li::before {
+    content: counter(st);
+    position: absolute;
+    left: 0; top: 1px;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--acc);
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    text-align: center;
+    line-height: 24px;
+  }
+
+  .badge-wire {
+    display: inline-block; width: 12px; height: 12px; border-radius: 2px;
+    vertical-align: -1px; margin-right: 4px; border: 1px solid rgba(0,0,0,.3);
+  }
+
+  @media (max-width: 720px) {
+    .page { padding: 20px 16px; margin: 0; border-radius: 0; }
+    .toc ol { columns: 1; }
+    .grid2 { grid-template-columns: 1fr; }
+    .meta { text-align: left; }
+  }
+  @media print {
+    body { background: #fff; font-size: 12.5px; line-height: 1.45; }
+    .page { box-shadow: none; margin: 0; padding: 0; max-width: none; border-radius: 0; }
+    .print-btn, .langbar { display: none; }
+    h2 { margin-top: 22px; font-size: 17px; }
+    h3 { font-size: 14px; }
+    .page-break { page-break-before: always; }
+    a { color: inherit; text-decoration: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="langbar"><a href="MANUALE_INSTALLATORE.html">🇮🇹 Italiano</a> · <strong>🇬🇧 English</strong></div>
+
+<header class="cover">
+  <div>
+    <h1>ESPGate v1.0 — Installer Manual</h1>
+    <p class="sub">Practical step-by-step guide to mounting, wiring, testing and phone setup<br>for single- or double-leaf sliding and swing gates with single-phase 230 V AC motors</p>
+  </div>
+  <div class="meta">
+    Board: <b>ESPGate v1.0</b><br>
+    Firmware: <b>v1.0.0</b><br>
+    Dimensions: <b>150 × 111 mm</b><br>
+    <button class="print-btn" onclick="window.print()">Print / Save PDF</button>
+  </div>
+</header>
+
+<div class="box danger">
+  <span class="box-title">WARNING — LETHAL MAINS VOLTAGE (230 V AC)</span>
+  <ul>
+    <li>The upper half of the board (terminals <code>J1</code>, <code>J2</code>, <code>J3</code>, fuses <code>FH1</code> and <code>FH3</code>) carries live <strong>230 V AC mains voltage</strong>. Before touching any wire, terminal or fuse, <strong>always switch off power at the upstream breaker/RCD</strong> and verify with a tester.</li>
+    <li><strong>NEVER apply 230 V</strong> to the bottom terminals (<code>J5</code>, <code>J6</code>, <code>J7</code>, <code>J8</code>): they are isolated <strong>24 V DC</strong> low-voltage circuits.</li>
+    <li>Always mount the board inside a weatherproof <strong>IP56/IP65 enclosure</strong> (e.g. Gewiss GW44207) with cable glands facing downwards, and always connect <strong>protective earth (PE)</strong>.</li>
+    <li><strong>Before powering the motor</strong>, always test all inputs, limit switches and direction using the on-board LEDs or two test bulbs (see Section 7).</li>
+  </ul>
+</div>
+
+<div class="box ok">
+  <span class="box-title">Works even without Wi-Fi or Internet</span>
+  ESPGate is a fully standalone gate controller. Once configured, <strong>wall buttons, 433 MHz remotes, photocells, limit switches, flashing beacon and auto-close work 100% locally</strong>, even if the home Wi-Fi or Internet is down. Your smartphone is only used to configure settings instead of old-school trimpots and DIP switches (and optionally to connect Home Assistant or Telegram).
+</div>
+
+<nav class="toc">
+  <strong>Quick Index</strong>
+  <ol>
+    <li><a href="#sec1">Technical specs and fuses</a></li>
+    <li><a href="#sec2">Board layout (top view)</a></li>
+    <li><a href="#sec3">Mechanical mounting and terminals</a></li>
+    <li><a href="#sec4">230 V wiring: 1 leaf, 2 leaves, beacon and AUX</a></li>
+    <li><a href="#sec5">24 V wiring: photocells, limit switches and buttons</a></li>
+    <li><a href="#sec6">433.92 MHz radio remotes (RADIO LEARN)</a></li>
+    <li><a href="#sec7">First power-up and safe commissioning</a></li>
+    <li><a href="#sec8">Connecting from a smartphone (configuration page)</a></li>
+    <li><a href="#sec9">Complete guide to web settings</a></li>
+    <li><a href="#sec10">STATUS LED, ESP CONF button and Factory Reset</a></li>
+    <li><a href="#sec11">Quick troubleshooting</a></li>
+  </ol>
+</nav>
+
+<!-- ====================================================================== -->
+<h2 id="sec1">1. Technical specs, load ratings and fuses</h2>
+
+<table>
+  <thead>
+    <tr><th style="width:32%">Specification</th><th>Rating / Details</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Mains supply (<code>J1</code>)</td><td><strong>230 V AC, 50 Hz</strong> (L + N + PE). Protect upstream with a dedicated breaker + RCD (e.g. 10 A, 30 mA).</td></tr>
+    <tr><td>Supported motors (<code>J2</code> / <code>J3</code>)</td><td><strong>1 or 2 single-phase 230 V AC motors</strong> with run capacitor (open/close).<br>Recommended max load: <strong>500 W</strong> single motor / <strong>700 W</strong> combined for 2 leaves (total current ≤ 3.5 A; internal relays 10 A NO / 3 A NC, protected by <code>FH3</code>).</td></tr>
+    <tr><td>Flashing beacon output (<code>J3 LAMP</code>)</td><td><strong>230 V AC</strong> via solid-state relay (SSR, 0.9 A max). Use an LED or incandescent beacon <strong>max 40 W</strong> (steady or built-in flasher).</td></tr>
+    <tr><td><code>AUX</code> output (<code>J3 COM–NO</code>)</td><td>Dry normally-open (NO) voltage-free relay contact.<br><strong>1 leaf:</strong> max 5 A @ 230 V AC (resistive, e.g. courtesy light) or max 3 A @ 24 V DC (for 12/24 V electric locks always fit a flyback diode or RC snubber across the lock coil).<br><strong>2 leaves:</strong> acts as Motor 2 neutral (by fitting an external jumper between <code>N</code> and <code>COM</code>).</td></tr>
+    <tr><td>Accessory power (<code>J5 +24V</code>)</td><td>Galvanically isolated <strong>24 V DC</strong>. Max continuous current for photocells/accessories: <strong>250 mA</strong> (internal 10 W PSU shared with relay coils; protected by <code>FH4</code>).</td></tr>
+    <tr><td>Field inputs (<code>J6</code>, <code>J7</code>, <code>J8</code>)</td><td>6 opto-isolated 24 V DC inputs, common terminal <code>C</code> = <code>0 V (-)</code>:<br>• <code>PHOTOC</code> (P1, P2) and <code>LIMIT SW</code> (L1, L2): <span class="pill nc">NC</span> (Normally Closed, fail-safe).<br>• <code>BUTTONS</code> (B1, B2): <span class="pill no">NO</span> (Normally Open, momentary push-buttons).</td></tr>
+    <tr><td>On-board RF receiver</td><td><strong>RC-RHCS-4CH</strong> superheterodyne <strong>433.92 MHz</strong> module, 4 independent channels. Supports <strong>KEELOQ (HCS301)</strong> and <strong>Learning Code (EV1527 / RT1530)</strong> remotes, up to <strong>20 transmitters</strong>. External <code>SMA</code> antenna connector (<code>ANT1</code>).</td></tr>
+    <tr><td>Dimensions &amp; enclosure</td><td>PCB <strong>150 × 111 mm</strong>, 4 × M4 mounting holes (<strong>138 × 100 mm</strong> pitch). Fits a standard <strong>Gewiss GW44207</strong> enclosure (190 × 140 × 70 mm, IP56).</td></tr>
+  </tbody>
+</table>
+
+<h3>On-board fuses (5 × 20 mm glass/ceramic)</h3>
+<table>
+  <thead>
+    <tr><th>Ref</th><th>Board location</th><th>Rating</th><th>Protects</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>FH1</code></td><td>Top-left, below <code>J1 AC IN</code></td><td><strong>500 mA</strong> (T, slow-blow)</td><td>Internal power supplies (logic and 24 V rail)</td></tr>
+    <tr><td><code>FH3</code></td><td>Left edge, middle</td><td><strong>5 A</strong> (T, slow-blow)*</td><td>230 V live feed to motors and flashing beacon</td></tr>
+    <tr><td><code>FH4</code></td><td>Bottom-center, above <code>J5 +24V</code></td><td><strong>500 mA</strong> (F or T)</td><td><code>+24V INPUTS</code> output to photocells and field inputs</td></tr>
+  </tbody>
+</table>
+<p style="font-size:13px;color:var(--mut);margin-top:-10px">* On smaller motors you may fit a lower rating on <code>FH3</code> matched to the motor nameplate (e.g. 3.15 A T). NEVER fit a fuse above 5 A or bypass a fuse with wire.</p>
+
+<!-- ====================================================================== -->
+<h2 id="sec2" class="page-break">2. Board layout (top view)</h2>
+
+<p>The board is physically split by isolation milling slots into two distinct zones: <strong>230 V AC mains at the top</strong> and <strong>24 V DC low voltage at the bottom</strong>. On the right side you find the Wi-Fi module, RF receiver, service buttons and diagnostic LEDs.</p>
+
+<figure>
+  <img src="pcb-top.png" alt="ESPGate v1.0 top view">
+  <figcaption>
+    <strong>ESPGate v1.0 actual top view (dimensions in mm):</strong><br>
+    • <strong>Top edge <span class="pill hv">230 V AC</span></strong> (left to right): <code>J1 AC IN</code> (L, N, PE) · <code>J2 MOTOR 1</code> (PE, NM, DIR1, DIR2) · <code>J3 OUT/AUX</code> (N, LAMP, COM, NO).<br>
+    • <strong>Bottom edge <span class="pill lv">24 V DC</span></strong> (left to right): <code>J5 +24V INPUTS</code> (-, -, +24, +24) · <code>J6 PHOTOC</code> (C, 1, 2) · <code>J7 LIMIT SW</code> (C, 1, 2) · <code>J8 BUTTONS</code> (C, 1, 2).<br>
+    • <strong>Center:</strong> 5 red output LEDs (<code>MOT DIR</code>, <code>LAMP</code>, <code>AUX</code>, <code>MOTOR L PWR</code>, <code>MOTOR N PWR</code>) and fuse <code>FH4</code>.<br>
+    • <strong>Right:</strong> <code>ANT1</code> SMA antenna connector, <code>RADIO LEARN</code> and <code>ESP CONF</code> buttons, service buttons <code>FLASH</code>/<code>RESET</code>, green <code>STATUS</code> LED (top-right) and the 6-LED <code>Input LED</code> bar (<code>P1 P2 LS1 LS2 B1 B2</code>, bottom-right).
+  </figcaption>
+</figure>
+
+<!-- ====================================================================== -->
+<h2 id="sec3">3. Mechanical mounting and terminal overview</h2>
+
+<div class="grid2">
+  <div class="card">
+    <h4>Mounting inside the enclosure</h4>
+    <ul>
+      <li>Mount the board using the 4 corner <strong>M4</strong> holes on insulated standoffs (or the adapter plate for a <strong>Gewiss GW44207</strong> box).</li>
+      <li>Always keep <strong>230 V cables</strong> (routed at the top/left) physically separated from <strong>24 V cables</strong> for photocells, limit switches and buttons (routed at the bottom).</li>
+      <li>Screw an external 433.92 MHz antenna onto <code>ANT1</code> (SMA) if using RF remotes. Do not place the board inside a metal box (it blocks both Wi-Fi and RF reception).</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Standard wire color guide (IEC)</h4>
+    <ul>
+      <li><span class="badge-wire" style="background:#7c4a1e"></span><strong>Brown / Black / Grey:</strong> 230 V Live (<code>L</code>, <code>DIR1</code>, <code>DIR2</code>, <code>LAMP</code>)</li>
+      <li><span class="badge-wire" style="background:#1e6bd6"></span><strong>Blue:</strong> 230 V Neutral (<code>N</code>, <code>NM</code>)</li>
+      <li><span class="badge-wire" style="background:repeating-linear-gradient(45deg,#facc15,#facc15 4px,#16a34a 4px,#16a34a 8px)"></span><strong>Yellow-Green:</strong> Protective Earth (<code>PE</code>)</li>
+      <li><span class="badge-wire" style="background:#dc2626"></span><strong>Red:</strong> <code>+24 V DC</code> (photocell supply)</li>
+      <li><span class="badge-wire" style="background:#111827"></span><strong>Black / White:</strong> <code>0 V / C</code> and 24 V input signals</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Complete terminal block reference</h3>
+<table>
+  <thead>
+    <tr><th>Terminal</th><th>Zone</th><th>Pins (left to right)</th><th>Function</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>J1 — AC IN</code></td><td><span class="pill hv">230 V</span></td><td><code>L</code> · <code>N</code> · <code>PE</code></td><td>230 V AC 50 Hz mains input and earth.</td></tr>
+    <tr><td><code>J2 — MOTOR 1</code></td><td><span class="pill hv">230 V</span></td><td><code>PE</code> · <code>NM</code> · <code>DIR1</code> · <code>DIR2</code></td><td>Motor earth, <strong>switched Motor 1 neutral</strong> (<code>NM</code>), live direction 1 (<code>DIR1</code>) and live direction 2 (<code>DIR2</code>).</td></tr>
+    <tr><td><code>J3 — OUT / AUX</code></td><td><span class="pill hv">230 V</span></td><td><code>N</code> · <code>LAMP</code> · <code>COM</code> · <code>NO</code></td><td><code>N</code> = direct neutral for beacon (or 2-leaf jumper); <code>LAMP</code> = beacon live; <code>COM</code>–<code>NO</code> = dry <code>AUX</code> relay contact (or Motor 2 neutral in 2-leaf mode).</td></tr>
+    <tr><td><code>J5 — +24V INPUTS</code></td><td><span class="pill lv">24 V</span></td><td><code>-</code> · <code>-</code> · <code>+24</code> · <code>+24</code></td><td>Isolated 24 V DC supply for photocells (TX &amp; RX) or accessories (max 250 mA).</td></tr>
+    <tr><td><code>J6 — PHOTOC</code></td><td><span class="pill lv">24 V</span></td><td><code>C</code> · <code>1</code> · <code>2</code></td><td>Photocell 1 &amp; 2 inputs. Dry <span class="pill nc">NC</span> contacts between <code>C</code> and <code>1</code> / <code>2</code>.</td></tr>
+    <tr><td><code>J7 — LIMIT SW</code></td><td><span class="pill lv">24 V</span></td><td><code>C</code> · <code>1</code> · <code>2</code></td><td>Limit switch 1 &amp; 2 inputs. Dry <span class="pill nc">NC</span> contacts between <code>C</code> and <code>1</code> / <code>2</code>.</td></tr>
+    <tr><td><code>J8 — BUTTONS</code></td><td><span class="pill lv">24 V</span></td><td><code>C</code> · <code>1</code> · <code>2</code></td><td>Wall button B1 &amp; B2 inputs. Dry <span class="pill no">NO</span> contacts between <code>C</code> and <code>1</code> / <code>2</code>.</td></tr>
+  </tbody>
+</table>
+
+<!-- ====================================================================== -->
+<h2 id="sec4" class="page-break">4. 230 V Wiring: Motors, Beacon and AUX</h2>
+
+<div class="box warn">
+  <span class="box-title">Where does the motor run capacitor go?</span>
+  On single-phase 230 V gate motors, <strong>do NOT remove the run capacitor</strong>: it must remain connected <strong>across the two direction wires (<code>DIR1</code> and <code>DIR2</code>)</strong>, just like on any traditional gate board! Without the capacitor, the motor will only hum and will not turn.
+</div>
+
+<h3>4.1 Single-leaf gate (sliding or single swing) + Flashing beacon</h3>
+<p>Wire 230 V mains to <code>J1</code>, the motor to <code>J2</code>, and the flashing beacon across <code>N</code> and <code>LAMP</code> on <code>J3</code>. Terminals <code>COM</code> and <code>NO</code> on <code>J3</code> remain free for the <code>AUX</code> output (see Section 4.3).</p>
+
+<figure>
+  <svg viewBox="0 0 880 355" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif">
+    <rect x="0" y="0" width="880" height="355" fill="#ffffff"/>
+    <!-- PCB top bar -->
+    <rect x="20" y="16" width="840" height="86" rx="8" fill="#eaf2ea" stroke="#3b6e3b" stroke-width="2"/>
+    <text x="34" y="34" font-size="12" font-weight="bold" fill="#255025">ESPGATE BOARD — TOP EDGE (230 V AC)</text>
+
+    <!-- J1 -->
+    <rect x="40" y="42" width="150" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="115" y="56" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">J1 — AC IN</text>
+    <circle cx="65" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="65" y="77.5" text-anchor="middle" font-size="9.5" font-weight="bold">L</text>
+    <circle cx="115" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="115" y="77.5" text-anchor="middle" font-size="9.5" font-weight="bold">N</text>
+    <circle cx="165" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="165" y="77.5" text-anchor="middle" font-size="8.5" font-weight="bold">PE</text>
+
+    <!-- J2 -->
+    <rect x="235" y="42" width="230" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="350" y="56" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">J2 — MOTOR 1</text>
+    <circle cx="265" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="265" y="77.5" text-anchor="middle" font-size="8.5" font-weight="bold">PE</text>
+    <circle cx="320" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="320" y="77.5" text-anchor="middle" font-size="8.5" font-weight="bold">NM</text>
+    <circle cx="380" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="380" y="77.5" text-anchor="middle" font-size="8" font-weight="bold">DIR1</text>
+    <circle cx="435" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="435" y="77.5" text-anchor="middle" font-size="8" font-weight="bold">DIR2</text>
+
+    <!-- J3 -->
+    <rect x="520" y="42" width="250" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="645" y="56" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">J3 — OUT / AUX</text>
+    <circle cx="555" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="555" y="77.5" text-anchor="middle" font-size="9.5" font-weight="bold">N</text>
+    <circle cx="615" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="615" y="77" text-anchor="middle" font-size="7" font-weight="bold">LAMP</text>
+    <circle cx="675" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="675" y="77" text-anchor="middle" font-size="7" font-weight="bold">COM</text>
+    <circle cx="735" cy="74" r="11" fill="#fff" stroke="#14532d"/><text x="735" y="77.5" text-anchor="middle" font-size="8.5" font-weight="bold">NO</text>
+
+    <!-- Wires J1 -> Mains -->
+    <line x1="65" y1="85" x2="65" y2="235" stroke="#8b4513" stroke-width="3.5"/>
+    <line x1="115" y1="85" x2="115" y2="235" stroke="#1d6fd6" stroke-width="3.5"/>
+    <line x1="165" y1="85" x2="165" y2="235" stroke="#16a34a" stroke-width="3.5" stroke-dasharray="7,4"/>
+    <rect x="35" y="235" width="160" height="86" rx="8" fill="#fef3f2" stroke="#b42318" stroke-width="1.8"/>
+    <text x="115" y="258" text-anchor="middle" font-size="13" font-weight="bold" fill="#9b1c1c">230 V AC MAINS</text>
+    <text x="115" y="276" text-anchor="middle" font-size="11" fill="#4b5563">50 Hz from panel</text>
+    <text x="115" y="292" text-anchor="middle" font-size="11" fill="#4b5563">(10 A breaker</text>
+    <text x="115" y="307" text-anchor="middle" font-size="11" fill="#4b5563">+ 30 mA RCD)</text>
+
+    <!-- Wires J2 -> Motor 1 + Capacitor -->
+    <line x1="265" y1="85" x2="265" y2="235" stroke="#16a34a" stroke-width="3.5" stroke-dasharray="7,4"/>
+    <line x1="320" y1="85" x2="320" y2="235" stroke="#1d6fd6" stroke-width="3.5"/>
+    <line x1="380" y1="85" x2="380" y2="235" stroke="#8b4513" stroke-width="3.5"/>
+    <line x1="435" y1="85" x2="435" y2="235" stroke="#1f2937" stroke-width="3.5"/>
+
+    <!-- Capacitor between DIR1 & DIR2 -->
+    <line x1="380" y1="162" x2="401" y2="162" stroke="#b45309" stroke-width="2.5"/>
+    <line x1="414" y1="162" x2="435" y2="162" stroke="#b45309" stroke-width="2.5"/>
+    <line x1="401" y1="147" x2="401" y2="177" stroke="#b45309" stroke-width="3"/>
+    <line x1="414" y1="147" x2="414" y2="177" stroke="#b45309" stroke-width="3"/>
+    <circle cx="380" cy="162" r="4" fill="#8b4513"/>
+    <circle cx="435" cy="162" r="4" fill="#1f2937"/>
+    <rect x="368" y="182" width="82" height="22" rx="4" fill="#fffbeb" stroke="#d97706"/>
+    <text x="409" y="197" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#92400e">Capacitor</text>
+
+    <!-- Motor 1 box -->
+    <rect x="240" y="235" width="220" height="86" rx="8" fill="#f8fafc" stroke="#145ea8" stroke-width="2"/>
+    <text x="350" y="258" text-anchor="middle" font-size="13" font-weight="bold" fill="#145ea8">MOTOR 1 (230 V AC)</text>
+    <text x="265" y="276" text-anchor="middle" font-size="10" fill="#15803d" font-weight="bold">PE</text>
+    <text x="320" y="276" text-anchor="middle" font-size="10" fill="#1d6fd6" font-weight="bold">Common</text>
+    <text x="380" y="276" text-anchor="middle" font-size="10" fill="#8b4513" font-weight="bold">Run 1</text>
+    <text x="435" y="276" text-anchor="middle" font-size="10" fill="#1f2937" font-weight="bold">Run 2</text>
+    <text x="350" y="302" text-anchor="middle" font-size="10.5" fill="#4b5563">Wrong direction? Swap in Web UI</text>
+    <text x="350" y="315" text-anchor="middle" font-size="10.5" fill="#4b5563">(no need to move DIR1 / DIR2 wires)</text>
+
+    <!-- Wires J3 -> Beacon -->
+    <line x1="555" y1="85" x2="555" y2="235" stroke="#1d6fd6" stroke-width="3.5"/>
+    <line x1="615" y1="85" x2="615" y2="235" stroke="#d97706" stroke-width="3.5"/>
+    <rect x="520" y="235" width="130" height="86" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+    <text x="585" y="261" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#92400e">BEACON</text>
+    <text x="585" y="279" text-anchor="middle" font-size="11" fill="#4b5563">230 V AC</text>
+    <text x="585" y="295" text-anchor="middle" font-size="10.5" fill="#4b5563">max 40 W (SSR)</text>
+    <text x="585" y="311" text-anchor="middle" font-size="10" fill="#4b5563">steady or blinking</text>
+
+    <!-- AUX free note -->
+    <line x1="675" y1="85" x2="675" y2="235" stroke="#64748b" stroke-width="2.5" stroke-dasharray="4,4"/>
+    <line x1="735" y1="85" x2="735" y2="235" stroke="#64748b" stroke-width="2.5" stroke-dasharray="4,4"/>
+    <rect x="665" y="235" width="190" height="86" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+    <text x="760" y="259" text-anchor="middle" font-size="12" font-weight="bold" fill="#334155">AUX (DRY CONTACT)</text>
+    <text x="760" y="278" text-anchor="middle" font-size="10.5" fill="#475569">Voltage-free (NO)</text>
+    <text x="760" y="294" text-anchor="middle" font-size="10.5" fill="#475569">Courtesy light / Lock /</text>
+    <text x="760" y="309" text-anchor="middle" font-size="10.5" fill="#475569">Manual (see § 4.3)</text>
+  </svg>
+  <figcaption><strong>Diagram 1 — Single-leaf gate:</strong> the motor common/neutral must <strong>always</strong> connect to <code>NM</code> on <code>J2</code> (never to direct neutral <code>N</code>!), because <code>NM</code> is the dedicated snubber-protected relay that breaks motor current.</figcaption>
+</figure>
+
+<h3>4.2 Double-leaf gate (2 leaves)</h3>
+<p>In <strong>2-leaf mode</strong> the <code>AUX</code> relay becomes the dedicated neutral for <strong>Motor 2</strong> (so AUX is no longer available for lights or locks). Both motors share <code>DIR1</code> and <code>DIR2</code> in parallel, while their neutrals stay separate (<code>NM</code> for Leaf 1, <code>NO</code> for Leaf 2).</p>
+
+<div class="box danger">
+  <span class="box-title">MANDATORY JUMPER FOR 2 LEAVES: <code>N</code> → <code>COM</code> on <code>J3</code></span>
+  On <code>J3</code>, fit a blue wire jumper (1.5 mm²) between terminal <strong><code>N</code></strong> and terminal <strong><code>COM</code></strong> (AUX COM). Without this jumper, Motor 2 has no neutral and will never move!
+</div>
+
+<figure>
+  <svg viewBox="0 0 880 390" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif">
+    <rect x="0" y="0" width="880" height="390" fill="#ffffff"/>
+    <!-- PCB top bar -->
+    <rect x="20" y="14" width="840" height="86" rx="8" fill="#eaf2ea" stroke="#3b6e3b" stroke-width="2"/>
+    <text x="34" y="32" font-size="12" font-weight="bold" fill="#255025">ESPGATE BOARD — 2-LEAF MODE (J2 + J3)</text>
+
+    <!-- J2 -->
+    <rect x="45" y="40" width="260" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="175" y="54" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">J2 — MOTOR 1 (LEAF 1)</text>
+    <circle cx="80" cy="72" r="11" fill="#fff" stroke="#14532d"/><text x="80" y="75.5" text-anchor="middle" font-size="8.5" font-weight="bold">PE</text>
+    <circle cx="145" cy="72" r="11" fill="#fff" stroke="#14532d"/><text x="145" y="75.5" text-anchor="middle" font-size="8.5" font-weight="bold">NM</text>
+    <circle cx="215" cy="72" r="11" fill="#fff" stroke="#14532d"/><text x="215" y="75.5" text-anchor="middle" font-size="8" font-weight="bold">DIR1</text>
+    <circle cx="275" cy="72" r="11" fill="#fff" stroke="#14532d"/><text x="275" y="75.5" text-anchor="middle" font-size="8" font-weight="bold">DIR2</text>
+
+    <!-- J3 -->
+    <rect x="405" y="40" width="290" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="550" y="54" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">J3 — OUT / AUX (= LEAF 2 NEUTRAL)</text>
+    <circle cx="445" cy="72" r="11" fill="#fff" stroke="#14532d"/><text x="445" y="75.5" text-anchor="middle" font-size="9.5" font-weight="bold">N</text>
+    <circle cx="515" cy="72" r="11" fill="#fff" stroke="#14532d"/><text x="515" y="75" text-anchor="middle" font-size="7" font-weight="bold">LAMP</text>
+    <circle cx="585" cy="72" r="11" fill="#fff" stroke="#14532d"/><text x="585" y="75" text-anchor="middle" font-size="7" font-weight="bold">COM</text>
+    <circle cx="655" cy="72" r="11" fill="#fff" stroke="#14532d"/><text x="655" y="75.5" text-anchor="middle" font-size="8.5" font-weight="bold">NO</text>
+
+    <!-- Beacon wires drawn FIRST so LAMP passes cleanly BEHIND the N-COM jumper -->
+    <path d="M 515 83 L 515 148 L 800 148 L 800 185" fill="none" stroke="#d97706" stroke-width="2.5"/>
+    <path d="M 445 118 L 445 162 L 740 162 L 740 185" fill="none" stroke="#1d6fd6" stroke-width="2.5"/>
+
+    <!-- Mandatory jumper N -> COM drawn ON TOP -->
+    <path d="M 445 83 L 445 118 L 585 118 L 585 83" fill="none" stroke="#ffffff" stroke-width="8"/>
+    <path d="M 445 83 L 445 118 L 585 118 L 585 83" fill="none" stroke="#1d6fd6" stroke-width="4.5"/>
+    <circle cx="445" cy="118" r="3.5" fill="#1d6fd6"/>
+    <rect x="457" y="106" width="116" height="24" rx="5" fill="#fef3f2" stroke="#b42318" stroke-width="1.6"/>
+    <text x="515" y="122" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#b42318">JUMPER N–COM</text>
+
+    <rect x="705" y="185" width="150" height="62" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+    <text x="780" y="211" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#92400e">BEACON</text>
+    <text x="780" y="229" text-anchor="middle" font-size="10.5" fill="#4b5563">230 V AC (N + LAMP)</text>
+
+    <!-- Motor 1 wires -->
+    <line x1="80" y1="83" x2="80" y2="270" stroke="#16a34a" stroke-width="3" stroke-dasharray="7,4"/>
+    <line x1="145" y1="83" x2="145" y2="270" stroke="#1d6fd6" stroke-width="3.5"/>
+    <line x1="215" y1="83" x2="215" y2="270" stroke="#8b4513" stroke-width="3.5"/>
+    <line x1="275" y1="83" x2="275" y2="270" stroke="#1f2937" stroke-width="3.5"/>
+
+    <!-- Cap M1 -->
+    <line x1="215" y1="226" x2="238" y2="226" stroke="#b45309" stroke-width="2"/>
+    <line x1="250" y1="226" x2="275" y2="226" stroke="#b45309" stroke-width="2"/>
+    <line x1="238" y1="216" x2="238" y2="236" stroke="#b45309" stroke-width="2.8"/>
+    <line x1="250" y1="216" x2="250" y2="236" stroke="#b45309" stroke-width="2.8"/>
+    <text x="245" y="250" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#92400e">Cap. M1</text>
+
+    <!-- Branch DIR1 & DIR2 to Motor 2 -->
+    <circle cx="215" cy="175" r="4.5" fill="#8b4513"/>
+    <path d="M 215 175 L 510 175 L 510 270" fill="none" stroke="#8b4513" stroke-width="3.5"/>
+    <circle cx="275" cy="195" r="4.5" fill="#1f2937"/>
+    <path d="M 275 195 L 575 195 L 575 270" fill="none" stroke="#1f2937" stroke-width="3.5"/>
+    <!-- PE branch to M2 -->
+    <circle cx="80" cy="155" r="4" fill="#16a34a"/>
+    <path d="M 80 155 L 385 155 L 385 270" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="7,4"/>
+    <!-- Neutral M2 from AUX NO -->
+    <path d="M 655 83 L 655 215 L 445 215 L 445 270" fill="none" stroke="#1d6fd6" stroke-width="3.5"/>
+
+    <!-- Cap M2 -->
+    <line x1="510" y1="235" x2="536" y2="235" stroke="#b45309" stroke-width="2"/>
+    <line x1="548" y1="235" x2="575" y2="235" stroke="#b45309" stroke-width="2"/>
+    <line x1="536" y1="225" x2="536" y2="245" stroke="#b45309" stroke-width="2.8"/>
+    <line x1="548" y1="225" x2="548" y2="245" stroke="#b45309" stroke-width="2.8"/>
+    <text x="542" y="259" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#92400e">Cap. M2</text>
+
+    <!-- Motor 1 box -->
+    <rect x="55" y="270" width="245" height="92" rx="8" fill="#f8fafc" stroke="#145ea8" stroke-width="2"/>
+    <text x="177" y="293" text-anchor="middle" font-size="13" font-weight="bold" fill="#145ea8">MOTOR 1 — LEAF 1</text>
+    <text x="177" y="311" text-anchor="middle" font-size="10.5" fill="#334155">(Opens FIRST, closes LAST,</text>
+    <text x="177" y="326" text-anchor="middle" font-size="10.5" fill="#334155">and moves in Pedestrian mode)</text>
+    <text x="177" y="348" text-anchor="middle" font-size="10" fill="#1d6fd6" font-weight="bold">PE · Neutral J2 NM · DIR1 · DIR2</text>
+
+    <!-- Motor 2 box -->
+    <rect x="360" y="270" width="250" height="92" rx="8" fill="#f8fafc" stroke="#145ea8" stroke-width="2"/>
+    <text x="485" y="293" text-anchor="middle" font-size="13" font-weight="bold" fill="#145ea8">MOTOR 2 — LEAF 2</text>
+    <text x="485" y="311" text-anchor="middle" font-size="10.5" fill="#334155">(Closes FIRST, starts with</text>
+    <text x="485" y="326" text-anchor="middle" font-size="10.5" fill="#334155">delay when opening)</text>
+    <text x="485" y="348" text-anchor="middle" font-size="10" fill="#1d6fd6" font-weight="bold">PE · Neutral J3 NO · DIR1 · DIR2</text>
+
+    <!-- Note box -->
+    <rect x="640" y="270" width="220" height="92" rx="8" fill="#fff8eb" stroke="#d97706" stroke-width="1.5"/>
+    <text x="750" y="291" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#92400e">If a leaf runs backwards</text>
+    <text x="750" y="310" text-anchor="middle" font-size="10.5" fill="#4b5563">• If BOTH run backwards:</text>
+    <text x="750" y="324" text-anchor="middle" font-size="10.5" fill="#4b5563">flip "Uscite DIR" in the Web UI.</text>
+    <text x="750" y="341" text-anchor="middle" font-size="10.5" fill="#4b5563">• If ONLY ONE runs backwards:</text>
+    <text x="750" y="355" text-anchor="middle" font-size="10.5" fill="#4b5563">swap DIR1 &amp; DIR2 on that motor only.</text>
+  </svg>
+  <figcaption><strong>Diagram 2 — Double-leaf gate:</strong> remember to select <strong>2 leaves</strong> (<em>2 ante</em>) in the web interface and match Leaf 1 / Leaf 2 to your overlapping gate stop (Leaf 1 opens first / closes last; Leaf 2 opens after delay / closes first).</figcaption>
+</figure>
+
+<h3>4.3 Using the dry AUX contact (1-leaf mode only)</h3>
+<p>Terminals <code>COM</code> and <code>NO</code> on <code>J3</code> act as a <strong>dry switch</strong> (voltage-free: no power comes out until you feed it into <code>COM</code>). Select its function in the web UI (<em>Ingressi → Uscita AUX</em>):</p>
+
+<figure>
+  <svg viewBox="0 0 880 205" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif">
+    <rect x="0" y="0" width="880" height="205" fill="#fff"/>
+    <!-- Case A: Courtesy Light 230V -->
+    <rect x="12" y="10" width="275" height="184" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="150" y="32" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#145ea8">A) 230 V Courtesy Light</text>
+    <rect x="34" y="46" width="230" height="32" rx="4" fill="#16a34a"/>
+    <text x="72" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">J1: L</text>
+    <text x="132" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">J3: N</text>
+    <text x="188" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">COM</text>
+    <text x="238" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">NO</text>
+    <path d="M 72 78 L 72 104 L 188 104 L 188 78" fill="none" stroke="#8b4513" stroke-width="3"/>
+    <path d="M 132 78 L 132 145 L 170 145" fill="none" stroke="#1d6fd6" stroke-width="3"/>
+    <path d="M 238 78 L 238 145 L 208 145" fill="none" stroke="#8b4513" stroke-width="3"/>
+    <circle cx="189" cy="145" r="18" fill="#fef08a" stroke="#ca8a04" stroke-width="2"/>
+    <text x="189" y="149" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#854d0e">LIGHT</text>
+    <text x="150" y="182" text-anchor="middle" font-size="10.5" fill="#475569">Feed Live L to COM; lamp across NO &amp; N</text>
+
+    <!-- Case B: Electric Lock 12/24V -->
+    <rect x="302" y="10" width="286" height="184" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="445" y="32" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#145ea8">B) 12/24 V Electric Lock</text>
+    <rect x="360" y="46" width="165" height="32" rx="4" fill="#16a34a"/>
+    <text x="405" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">J3: COM</text>
+    <text x="485" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">J3: NO</text>
+    <rect x="318" y="118" width="90" height="44" rx="5" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+    <text x="363" y="138" text-anchor="middle" font-size="10" font-weight="bold" fill="#0369a1">Transform.</text>
+    <text x="363" y="152" text-anchor="middle" font-size="10" fill="#0369a1">12 V AC/DC</text>
+    <rect x="466" y="118" width="106" height="44" rx="5" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
+    <text x="519" y="138" text-anchor="middle" font-size="10" font-weight="bold" fill="#9a3412">Lock Coil</text>
+    <text x="519" y="152" text-anchor="middle" font-size="9.5" fill="#9a3412">(+ diode/snubber)</text>
+    <path d="M 363 118 L 363 96 L 405 96 L 405 78" fill="none" stroke="#dc2626" stroke-width="2.5"/>
+    <path d="M 485 78 L 485 96 L 519 96 L 519 118" fill="none" stroke="#dc2626" stroke-width="2.5"/>
+    <line x1="408" y1="145" x2="466" y2="145" stroke="#111827" stroke-width="2.5"/>
+    <text x="445" y="182" text-anchor="middle" font-size="10.5" fill="#475569">Use a dedicated transformer for the lock</text>
+
+    <!-- Case C: Manual / Dry contact -->
+    <rect x="603" y="10" width="265" height="184" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="735" y="32" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#145ea8">C) Manual / Dry Contact</text>
+    <rect x="655" y="46" width="160" height="32" rx="4" fill="#16a34a"/>
+    <text x="698" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">J3: COM</text>
+    <text x="772" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">J3: NO</text>
+    <line x1="698" y1="78" x2="698" y2="122" stroke="#475569" stroke-width="2.5"/>
+    <line x1="772" y1="78" x2="772" y2="122" stroke="#475569" stroke-width="2.5"/>
+    <rect x="635" y="122" width="200" height="42" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+    <text x="735" y="140" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#334155">Any load / external trigger</text>
+    <text x="735" y="154" text-anchor="middle" font-size="10" fill="#475569">Controlled via RF / Button / HA</text>
+    <text x="735" y="182" text-anchor="middle" font-size="10.5" fill="#475569">Open at rest, closes when switched ON</text>
+  </svg>
+  <figcaption><strong>Diagram 3 — AUX output (1-leaf only):</strong> for DC inductive loads (12/24 V DC electric lock coil) fit a flyback diode (e.g. 1N4007) in anti-parallel across the coil; for 12 V AC coils fit an RC snubber.</figcaption>
+</figure>
+
+<!-- ====================================================================== -->
+<h2 id="sec5" class="page-break">5. 24 V Wiring: Photocells, Limit Switches and Buttons</h2>
+
+<div class="box danger">
+  <span class="box-title">CRITICAL RULE FOR UNUSED INPUTS (READ CAREFULLY!)</span>
+  For fail-safe protection, <strong>Photocells (<code>J6</code>)</strong> and <strong>Limit Switches (<code>J7</code>)</strong> use <strong>NC (Normally Closed)</strong> contacts: if a wire breaks or a terminal is left empty, the board sees that input as <strong>ACTIVE</strong>!
+  <ul>
+    <li><strong>Unused photocells:</strong> if <code>J6-1</code> or <code>J6-2</code> is left unwired, the board assumes the beam is blocked and <strong>refuses to close the gate</strong>! Solution: <strong>disable that photocell in the web interface</strong> (<em>Ingressi → Fotocellule → "Disabilitata"</em> for both closing and opening).</li>
+    <li><strong>Unused limit switches:</strong> in <strong>1-leaf mode</strong>, NC limit switches must be wired. In <strong>2-leaf mode</strong>, if no limit switches are installed, set <strong>Finecorsa = "Nessuno: solo a tempo"</strong> (timed only) in the web interface and leave <code>J7</code> unwired.</li>
+    <li><strong>Wall buttons (<code>J8</code>):</strong> use <strong>NO (Normally Open)</strong> contacts — if unused, simply leave them unconnected (do <strong>NOT</strong> jumper <code>J8</code>!).</li>
+  </ul>
+</div>
+
+<figure>
+  <svg viewBox="0 0 880 395" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif">
+    <rect x="0" y="0" width="880" height="395" fill="#fff"/>
+    <!-- PCB bottom bar -->
+    <rect x="18" y="14" width="844" height="86" rx="8" fill="#eaf2ea" stroke="#3b6e3b" stroke-width="2"/>
+    <text x="32" y="32" font-size="12" font-weight="bold" fill="#255025">ESPGATE BOARD — BOTTOM EDGE (ISOLATED 24 V DC LOW VOLTAGE — NEVER 230 V!)</text>
+
+    <!-- J5 +24V -->
+    <rect x="34" y="40" width="188" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="128" y="55" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#fff">J5 — +24V INPUTS</text>
+    <circle cx="58" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="58" y="76" text-anchor="middle" font-size="12" font-weight="bold">-</text>
+    <circle cx="104" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="104" y="76" text-anchor="middle" font-size="12" font-weight="bold">-</text>
+    <circle cx="152" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="152" y="76" text-anchor="middle" font-size="8.5" font-weight="bold">+24</text>
+    <circle cx="198" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="198" y="76" text-anchor="middle" font-size="8.5" font-weight="bold">+24</text>
+
+    <!-- J6 PHOTOC -->
+    <rect x="248" y="40" width="168" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="332" y="55" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#fff">J6 — PHOTOC (NC)</text>
+    <circle cx="278" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="278" y="76" text-anchor="middle" font-size="10" font-weight="bold">C</text>
+    <circle cx="332" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="332" y="76" text-anchor="middle" font-size="10" font-weight="bold">1</text>
+    <circle cx="386" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="386" y="76" text-anchor="middle" font-size="10" font-weight="bold">2</text>
+
+    <!-- J7 LIMIT SW -->
+    <rect x="444" y="40" width="176" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="532" y="55" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#fff">J7 — LIMIT SW (NC)</text>
+    <circle cx="476" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="476" y="76" text-anchor="middle" font-size="10" font-weight="bold">C</text>
+    <circle cx="532" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="532" y="76" text-anchor="middle" font-size="10" font-weight="bold">1</text>
+    <circle cx="588" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="588" y="76" text-anchor="middle" font-size="10" font-weight="bold">2</text>
+
+    <!-- J8 BUTTONS -->
+    <rect x="648" y="40" width="194" height="48" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+    <text x="745" y="55" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#fff">J8 — BUTTONS (NO)</text>
+    <circle cx="684" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="684" y="76" text-anchor="middle" font-size="10" font-weight="bold">C</text>
+    <circle cx="745" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="745" y="76" text-anchor="middle" font-size="10" font-weight="bold">1</text>
+    <circle cx="806" cy="72" r="9" fill="#fff" stroke="#14532d"/><text x="806" y="76" text-anchor="middle" font-size="10" font-weight="bold">2</text>
+
+    <!-- Photocell TX & RX -->
+    <line x1="58" y1="81" x2="58" y2="215" stroke="#111827" stroke-width="2.5"/>
+    <line x1="152" y1="81" x2="152" y2="215" stroke="#dc2626" stroke-width="2.5"/>
+    <line x1="104" y1="81" x2="104" y2="150" stroke="#111827" stroke-width="2.5"/>
+    <path d="M 104 150 L 218 150 L 218 215" fill="none" stroke="#111827" stroke-width="2.5"/>
+    <line x1="198" y1="81" x2="198" y2="132" stroke="#dc2626" stroke-width="2.5"/>
+    <path d="M 198 132 L 248 132 L 248 215" fill="none" stroke="#dc2626" stroke-width="2.5"/>
+
+    <!-- Photocell RX contact to J6 C & 1 -->
+    <line x1="278" y1="81" x2="278" y2="215" stroke="#334155" stroke-width="2.5"/>
+    <line x1="332" y1="81" x2="332" y2="215" stroke="#0284c7" stroke-width="2.5"/>
+    <text x="386" y="106" text-anchor="middle" font-size="9" fill="#475569">P2 (if unused:</text>
+    <text x="386" y="118" text-anchor="middle" font-size="9" fill="#475569">disable in Web UI)</text>
+
+    <!-- TX box -->
+    <rect x="28" y="215" width="142" height="82" rx="7" fill="#fef2f2" stroke="#dc2626" stroke-width="1.6"/>
+    <text x="99" y="236" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#991b1b">PHOTOCELL TX</text>
+    <text x="99" y="253" text-anchor="middle" font-size="10.5" fill="#4b5563">Power only</text>
+    <text x="99" y="270" text-anchor="middle" font-size="10.5" fill="#4b5563">(-) and (+24 V)</text>
+    <text x="99" y="287" text-anchor="middle" font-size="9.5" fill="#7f1d1d">Verify 24 V DC support</text>
+
+    <!-- RX box -->
+    <rect x="196" y="215" width="166" height="82" rx="7" fill="#eff6ff" stroke="#145ea8" stroke-width="1.6"/>
+    <text x="279" y="236" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#145ea8">PHOTOCELL RX</text>
+    <text x="279" y="253" text-anchor="middle" font-size="10" fill="#4b5563">Supply (-) (+24) from J5</text>
+    <text x="279" y="269" text-anchor="middle" font-size="10" font-weight="bold" fill="#92400e">Contact COM → J6 C</text>
+    <text x="279" y="285" text-anchor="middle" font-size="10" font-weight="bold" fill="#92400e">Contact NC → J6 1 (or 2)</text>
+
+    <!-- Limit switches -->
+    <line x1="476" y1="81" x2="476" y2="215" stroke="#334155" stroke-width="2.5"/>
+    <line x1="532" y1="81" x2="532" y2="215" stroke="#0284c7" stroke-width="2.5"/>
+    <line x1="588" y1="81" x2="588" y2="215" stroke="#7c3aed" stroke-width="2.5"/>
+    <rect x="412" y="215" width="206" height="82" rx="7" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="515" y="236" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#92400e">LIMIT SWITCHES (NC)</text>
+    <text x="515" y="253" text-anchor="middle" font-size="10" fill="#4b5563">Common of both → J7 C</text>
+    <text x="515" y="269" text-anchor="middle" font-size="10" fill="#0284c7" font-weight="bold">Input 1 = Open limit (default)</text>
+    <text x="515" y="285" text-anchor="middle" font-size="10" fill="#7c3aed" font-weight="bold">Input 2 = Close limit (default)</text>
+
+    <!-- Buttons -->
+    <line x1="684" y1="81" x2="684" y2="215" stroke="#334155" stroke-width="2.5"/>
+    <line x1="745" y1="81" x2="745" y2="215" stroke="#059669" stroke-width="2.5"/>
+    <line x1="806" y1="81" x2="806" y2="215" stroke="#0d9488" stroke-width="2.5"/>
+    <rect x="650" y="215" width="206" height="82" rx="7" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+    <text x="753" y="236" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#065f46">WALL BUTTONS (NO)</text>
+    <text x="753" y="253" text-anchor="middle" font-size="10" fill="#4b5563">Buttons / key switch COM → J8 C</text>
+    <text x="753" y="269" text-anchor="middle" font-size="10" fill="#059669" font-weight="bold">B1 (pin 1) = configurable in UI</text>
+    <text x="753" y="285" text-anchor="middle" font-size="10" fill="#0d9488" font-weight="bold">B2 (pin 2) = configurable in UI</text>
+
+    <!-- Bottom tip strip -->
+    <rect x="28" y="314" width="828" height="66" rx="7" fill="#f8fafc" stroke="#cbd5e1"/>
+    <text x="44" y="334" font-size="11.5" font-weight="bold" fill="#145ea8">Practical note on common terminals (C) and 2-leaf limit switches:</text>
+    <text x="44" y="352" font-size="11" fill="#334155">• All C pins on J6, J7 and J8 are internally tied to 24 V (-); still wire each group to its own C pin for clean cabling.</text>
+    <text x="44" y="369" font-size="11" fill="#334155">• For 2 leaves choose in Web UI: "None: timed only", "Shared" (NC contacts of both leaves in parallel), or "One per leaf" (L1=Leaf 1, L2=Leaf 2).</text>
+  </svg>
+  <figcaption><strong>Diagram 4 — 24 V DC low-voltage wiring:</strong> use dry (voltage-free) contacts only on <code>J6</code>, <code>J7</code> and <code>J8</code>. If limit switches 1 and 2 are swapped, you can flip them in software from the web UI without moving wires.</figcaption>
+</figure>
+
+<h3>How to verify inputs directly on the 6 on-board LEDs</h3>
+<p>At the bottom-right of the board sits the <strong><code>Input LED</code></strong> row (<code>P1 · P2 · LS1 · LS2 · B1 · B2</code>). With power on, you can verify every single wire even without a smartphone:</p>
+<table>
+  <thead>
+    <tr><th>On-board LED</th><th>Normal idle state</th><th>What happens when tested</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>P1</code> / <code>P2</code> (Photocells)</td><td><strong>OFF</strong> = beam clear (NC contact closed)</td><td>Place your hand across the beam → LED turns <strong>ON</strong> (contact opens). If ON with clear beam, check 24 V power and alignment; if that photocell is not installed, disable it in the web UI.</td></tr>
+    <tr><td><code>LS1</code> / <code>LS2</code> (Limit switches)</td><td><strong>OFF</strong> = gate not at end stop (NC contact closed)</td><td>Actuate the limit lever/magnet by hand → LED turns <strong>ON</strong> (contact opens).</td></tr>
+    <tr><td><code>B1</code> / <code>B2</code> (Buttons)</td><td><strong>ON</strong> at rest (NO button unpressed)</td><td>Press the wall button → contact closes to <code>C</code> and the LED turns <strong>OFF</strong> while pressed.</td></tr>
+  </tbody>
+</table>
+
+<!-- ====================================================================== -->
+<h2 id="sec6" class="page-break">6. 433.92 MHz Radio Remotes (RADIO LEARN button)</h2>
+
+<p>ESPGate includes an on-board <strong>RC-RHCS-4CH</strong> receiver (433.92 MHz, 4 independent channels, compatible with <strong>KEELOQ HCS301</strong> and <strong>Learning Code EV1527 / RT1530</strong> remotes, up to <strong>20 transmitters</strong>). Before testing, screw a 433 MHz external antenna onto the gold <strong><code>ANT1</code></strong> SMA connector.</p>
+
+<div class="grid2">
+  <div class="card">
+    <h4>Pairing a new remote</h4>
+    <ol class="steps">
+      <li>Briefly press (<strong>~1 second</strong>) the <strong><code>RADIO LEARN</code></strong> button on the board (just above <code>ESP CONF</code>).</li>
+      <li>The LED on the vertical radio module turns <strong>solid ON</strong>: the receiver is in learning mode.</li>
+      <li>Press any button on your 433 MHz remote: the radio module LED gives <strong>1 flash</strong> to confirm it has been stored.</li>
+      <li>Repeat steps 1–3 to add more remotes (up to 20).</li>
+      <li>Press <strong><code>RADIO LEARN</code></strong> again to exit learning mode.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h4>Erasing all stored remotes</h4>
+    <ol class="steps">
+      <li>Press and hold <strong><code>RADIO LEARN</code></strong> for about <strong>3 seconds</strong>.</li>
+      <li>The LED on the radio module gives <strong>3 flashes</strong>: all remotes have been wiped from memory.</li>
+    </ol>
+    <p style="margin-top:14px;font-size:13.5px"><strong>Assigning actions to the 4 remote buttons:</strong><br>
+    All 4 receiver channels (<code>RF 1</code>, <code>RF 2</code>, <code>RF 3</code>, <code>RF 4</code>) must be <strong>configured from the web interface</strong> under <strong>Inputs (<em>Ingressi</em>) → Buttons &amp; remotes (<em>Pulsanti e telecomandi</em>)</strong>, choosing any action per button (e.g. <em>Open-Stop-Close</em>, <em>Open/Close or Reverse</em>, <em>Open only</em>, <em>Close only</em>, <em>Stop</em>, <em>Pedestrian</em>, <em>AUX</em> or <em>Disabled</em>).</p>
+  </div>
+</div>
+
+<!-- ====================================================================== -->
+<h2 id="sec7">7. First Power-up and Safe Commissioning (BEFORE the motor!)</h2>
+
+<p>Follow these steps <strong>before connecting the 230 V motor</strong> (or with the gate mechanically disengaged / using two 230 V test lamps across <code>NM</code> and <code>DIR1</code> / <code>DIR2</code>):</p>
+
+<ol class="steps">
+  <li><strong>Power-off inspection:</strong> verify no stray copper strands, clear separation between 230 V and 24 V wiring, fuses <code>FH1</code> (500 mA), <code>FH3</code> (5 A) and <code>FH4</code> (500 mA) seated properly, and (for 2 leaves) the <code>N → COM</code> jumper installed on <code>J3</code>.</li>
+  <li><strong>Switch ON 230 V mains:</strong> the green <code>24V</code> LED (bottom-left near <code>J5</code>) and green <code>STATUS</code> LED (top-right) must light up.</li>
+  <li><strong>Test inputs and limit-switch direction BY HAND (before running the motor!):</strong>
+    <ul>
+      <li>Check LEDs <code>P1</code>, <code>P2</code>, <code>LS1</code>, <code>LS2</code>, <code>B1</code>, <code>B2</code> (Section 5 table) and open the <strong>Diagnostics (<em>Diagnostica</em>)</strong> panel in the web interface (see Section 8).</li>
+      <li><strong>With the motor stopped</strong>, press the <strong>open limit switch</strong> with your finger (or hold a magnet near a magnetic limit switch): <strong>Open limit (<em>Finecorsa Apertura</em>)</strong> must light up in Diagnostics (and turn off when released). Repeat on the <strong>close limit switch</strong>: <strong>Close limit (<em>Finecorsa Chiusura</em>)</strong> must light up.</li>
+      <li>If they are swapped, <strong>fix them right now before running the motor</strong> by flipping <strong>Limit switch inputs (<em>Ingressi finecorsa</em>)</strong> in the web UI (<em>Tipologia e Cablaggio</em> tab) and saving!</li>
+    </ul>
+  </li>
+  <li><strong>Test an Open and Close command (without motor):</strong>
+    <ul>
+      <li>The beacon (<code>LAMP</code>) turns on immediately for <strong>3 seconds of pre-flash</strong>: this is normal, the motor starts only after the pre-flash!</li>
+      <li>Next, the relay LEDs energize in safe order: <code>MOT DIR</code> (if changing direction), then <code>MOTOR L PWR</code>, and finally <code>MOTOR N PWR</code> (plus <code>AUX</code> after the leaf delay in 2-leaf mode).</li>
+      <li>When reversing mid-travel, the board stops and <strong>waits 2 seconds</strong> before switching direction: this is a mandatory safety interlock protecting motor and relay contacts.</li>
+    </ul>
+  </li>
+  <li><strong>Check motor direction:</strong> switch OFF mains, wire the motor (with its capacitor across <code>DIR1</code> and <code>DIR2</code>), switch ON mains, place the gate halfway open and issue a brief <strong>Open</strong> command with your finger ready on <strong>Stop</strong>:
+    <ul>
+      <li>If the gate closes instead of opening, <strong>no need to move wires</strong>: stop it, flip <strong>DIR outputs (<em>Uscite DIR</em>)</strong> in the web UI (<em>Tipologia e Cablaggio</em> tab) and save.</li>
+    </ul>
+  </li>
+  <li><strong>Set real travel times:</strong> time how many seconds the gate takes from fully closed to fully open (and back), enter them under <em>Tempi</em> in the web UI, and leave at least 3 s of <strong>Timeout margin (<em>Margine timeout</em>)</strong>.</li>
+</ol>
+
+<!-- ====================================================================== -->
+<h2 id="sec8" class="page-break">8. Connecting from a Smartphone (Configuration Page)</h2>
+
+<p>No app store download is required: ESPGate is configured from your phone's normal browser (Chrome on Android, Safari on iPhone) by connecting directly to the Wi-Fi hotspot created by the board itself. <em>(Note: the web interface labels are in Italian; key terms are translated in brackets below.)</em></p>
+
+<h3>Step-by-step first setup</h3>
+<ol class="steps">
+  <li><strong>Power up the board.</strong> On first boot (with no home Wi-Fi saved yet), ESPGate automatically creates a setup Wi-Fi network named <strong><code>espgate-xxxxxx</code></strong> (the last 6 characters identify the unit). The green <code>STATUS</code> LED stays on with a short blink off every 2 seconds.<br>
+  <em>(If the board is already on home Wi-Fi and you want to turn <code>espgate-xxxxxx</code> back on, hold the <strong><code>ESP CONF</code></strong> button on the board for <strong>5 seconds</strong>: the setup AP stays on for 10 minutes.)</em></li>
+  <li><strong>Open Wi-Fi settings on your phone</strong>, select <strong><code>espgate-xxxxxx</code></strong> and enter the Wi-Fi password printed on the board label.</li>
+  <li><strong>If your phone warns "No Internet connection":</strong> tap <strong>"Keep Wi-Fi connection"</strong> / "Use anyway" (this is normal — you are talking directly to the gate board!).</li>
+  <li><strong>Open the configuration page:</strong>
+    <ul>
+      <li>On most phones the ESPGate page pops up <strong>automatically</strong> (no login password is asked while connected to <code>espgate-xxxxxx</code>).</li>
+      <li>If it does not pop up, open Chrome or Safari and type in the address bar: <code>http://192.168.4.1</code>.<br>
+      <em>Tip: if the page fails to load, temporarily switch off <strong>mobile data (4G/5G)</strong> on your phone while connected to <code>espgate-xxxxxx</code>.</em></li>
+    </ul>
+  </li>
+  <li><strong>Configure the gate and save:</strong> set up the <em>Tipologia e Cablaggio</em> (Type &amp; Wiring) and <em>Ingressi</em> (Inputs) tabs (see Section 9) and tap the blue <strong>"Salva configurazione"</strong> (Save configuration) button at the bottom.</li>
+  <li><strong>(Optional) Join home Wi-Fi:</strong> open the <strong>Rete</strong> (Network) tab → <em>Wi-Fi di casa</em> → tap <strong>"Cambia credenziali"</strong>, enter your home Wi-Fi name and password (<strong>2.4 GHz networks only</strong> — 5 GHz is not supported!) and tap <strong>"Salva e collega"</strong> (Save &amp; connect).
+    <ul>
+      <li>Once connected to your router, ESPGate displays its new IP address (e.g. <code>http://192.168.1.50</code> or <code>http://espgate-xxxxxx.local</code>) and switches off <code>espgate-xxxxxx</code>.</li>
+      <li>Reconnect your phone to your home Wi-Fi and open that address. <strong>From the home network the page asks for login:</strong> username <code>admin</code> and the password printed on the board label.</li>
+      <li>If you mistype the Wi-Fi credentials, wait 90 seconds: <code>espgate-xxxxxx</code> reappears automatically so you can fix them.</li>
+    </ul>
+  </li>
+</ol>
+
+<!-- ====================================================================== -->
+<h2 id="sec9" class="page-break">9. Complete Guide to Web Interface Settings</h2>
+
+<p>At the top of the page you always have two live boxes:</p>
+<ul>
+  <li><strong>Status (<em>Stato</em>):</strong> shows real-time gate state (<em>Closed, Open, Opening, Closing, Stopped, Pedestrian open, Unknown</em>) and the 3 manual buttons <strong>Open · Stop · Close</strong> (<em>Apri · Stop · Chiudi</em>).</li>
+  <li><strong>Diagnostics (<em>Diagnostica</em>)</strong> (tap to expand): shows live <strong>Inputs</strong>, <strong>Outputs</strong> (including active direction inside the <em>Fase motore</em> tile) and <strong>Statistics</strong> (total lifetime uptime, uptime since last boot, and mechanical relay cycle counters).</li>
+</ul>
+
+<div class="box">
+  <span class="box-title">How saving works</span>
+  All settings across the 3 tabs below are saved together by tapping the single blue <strong>"Salva configurazione"</strong> button at the bottom. Only <strong>Home Wi-Fi</strong> has its own separate <strong>"Salva e collega"</strong> button.
+</div>
+
+<h3>Tab 1 — Type &amp; Wiring (<em>Tipologia e Cablaggio</em>)</h3>
+<table>
+  <thead>
+    <tr><th style="width:28%">Setting (UI label)</th><th>What it does &amp; how to set it</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Leaves</strong> (<em>Ante: 1 anta / 2 ante</em>)</td><td>Select <strong>1 leaf</strong> (sliding or single swing) or <strong>2 leaves</strong> (double swing, requires <code>N → COM</code> jumper on <code>J3</code>). <em>Only changeable with gate stopped.</em></td></tr>
+    <tr><td><strong>Leaf delays</strong> (<em>Ritardo anta 2 in apertura / anta 1 in chiusura</em>) <em>(2 leaves only)</em></td><td>Stagger delay (0–30 s) for overlapping swing leaves: Leaf 1 leads when opening; Leaf 2 leads when closing.</td></tr>
+    <tr><td><strong>Limit switches</strong> (<em>Finecorsa</em>) <em>(2 leaves only)</em></td><td>• <strong>None: timed only</strong> (<em>Nessuno: solo a tempo</em>, default): no limit switches wired; each leaf runs for its set time.<br>• <strong>Shared</strong> (<em>Comuni alle due ante</em>): NC open/close limits wired in parallel on <code>J7</code>.<br>• <strong>One per leaf</strong> (<em>Uno per anta</em>): one NC end-stop contact per leaf (same contact for open and close).</td></tr>
+    <tr><td><strong>Limit switch mapping</strong> (<em>Ingressi finecorsa</em>)</td><td>Swaps <code>Input 1</code> and <code>Input 2</code> on <code>J7</code> in software without moving wires. <em>Gate stopped only.</em></td></tr>
+    <tr><td><strong>DIR outputs</strong> (<em>Uscite DIR</em>)</td><td>Swaps motor direction (<code>DIR1 opens, DIR2 closes</code> or vice versa) in software without moving wires. <em>Gate stopped only.</em></td></tr>
+    <tr><td><strong>Open / close travel time</strong> (<em>Corsa apertura / chiusura</em> + Leaf 2)</td><td>Real gate travel duration (1–120 s, default 25 s). Measure with a stopwatch!</td></tr>
+    <tr><td><strong>Timeout margin</strong> (<em>Margine timeout</em>)</td><td>Extra safety seconds (0–20 s, default 3 s) past travel time before stopping on timeout if a limit switch never triggers.</td></tr>
+    <tr><td><strong>Pre-flash</strong> (<em>Pre-lampeggio</em>)</td><td>Seconds the beacon flashes before the motor starts (0–20 s, default 3 s). Set 0 for instant start.</td></tr>
+    <tr><td><strong>Blink half-period</strong> (<em>Periodo lampeggio</em>)</td><td>Firmware-driven beacon blink speed (0–3000 ms, default 500 ms). Set to <strong>0 ms</strong> if your beacon has a built-in flasher circuit.</td></tr>
+    <tr><td><strong>Auto-close</strong> (<em>Autochiusura</em>)</td><td>Enable to close automatically after 5–600 s. Choose <strong>Only from fully open</strong> (<em>Solo da completamente aperto</em>, recommended) or <strong>Always</strong> (<em>Sempre</em>, also from stopped mid-travel). For safety, auto-close is disabled after any travel timeout until a manual command is given.</td></tr>
+    <tr><td><strong>Pedestrian opening</strong> (<em>Apertura pedonale</em>)</td><td>Timed partial opening (1–60 s, Leaf 1 only), accepted only when closed. Set <strong>Re-close after</strong> (<em>Richiudi dopo</em>, 0–600 s, 0 = off) to close automatically afterward.</td></tr>
+  </tbody>
+</table>
+
+<h3>Tab 2 — Inputs (<em>Ingressi</em>)</h3>
+<table>
+  <thead>
+    <tr><th style="width:28%">Setting (UI label)</th><th>What it does &amp; how to set it</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Photocell 1 &amp; 2</strong> (<em>Fotocellula 1 / 2 — In chiusura / In apertura</em>)</td><td>Configure reaction independently per photocell and direction:<br>• <strong>Disabled</strong> (<em>Disabilitata</em>): ignored (always select this if the photocell is not connected!).<br>• <strong>Block</strong> (<em>Blocca</em>): stops the gate until a new command is given.<br>• <strong>Reverse</strong> (<em>Inverti</em>, closing only): stops and immediately reopens fully.<br>• <strong>Reverse when clear</strong> (<em>Inverti a fascio libero</em>, closing) / <strong>Pause &amp; resume</strong> (<em>Pausa e ripresa</em>, opening): stops, waits until the beam has been clear for 1 second, then opens (ideal for swing gates).</td></tr>
+    <tr><td><strong>Buttons B1, B2 &amp; RF 1–4</strong> (<em>Pulsanti e telecomandi</em>)</td><td>Choose the action for each wall button and each of the 4 RF remote channels:<br>• <strong>Disabled</strong> · <strong>Open only</strong> · <strong>Close only</strong> · <strong>Stop</strong> · <strong>Pedestrian</strong> · <strong>AUX</strong> (1 leaf only)<br>• <strong>Open-Stop-Close</strong> (<em>Apri-Ferma-Chiudi</em>): stops if moving; opens/closes when idle.<br>• <strong>Open/Close or Reverse</strong> (<em>Apri/Chiudi o Inverti</em>): if moving, stops, waits 2 s and reverses with a single press!</td></tr>
+    <tr><td><strong>RF anti-repeat lockout</strong> (<em>Blocco anti-ripetizione RF</em>)</td><td>Lockout window (0–5 s, default 1 s) ignoring rapid duplicate packets from the same remote button.</td></tr>
+    <tr><td><strong>AUX output</strong> (<em>Uscita AUX</em>) <em>(1 leaf only)</em></td><td>• <strong>Manual</strong> (<em>Manuale</em>): toggled by a button/RF set to "AUX" or from Home Assistant.<br>• <strong>Courtesy light</strong> (<em>Luce di cortesia</em>): turns on at every command and off after <em>Spegni dopo</em> (1–3600 s).<br>• <strong>Electric lock</strong> (<em>Elettroserratura</em>): outputs an unlock pulse (0.2–5 s) at the start of every opening before the motor runs.</td></tr>
+  </tbody>
+</table>
+
+<h3>Tab 3 — Network (<em>Rete</em>: Home Wi-Fi &amp; Telegram — both optional)</h3>
+<ul>
+  <li><strong>Home Wi-Fi (<em>Wi-Fi di casa</em>):</strong> enter 2.4 GHz network name and password, then tap <strong>"Salva e collega"</strong>. Only needed for accessing the page from home Wi-Fi, integrating with <strong>Home Assistant</strong> (auto-discovered on the LAN via API encryption key), or using <strong>Telegram</strong>.</li>
+  <li><strong>Telegram:</strong> if enabled, follow the 5 guided steps right inside the page (create a bot with <code>@BotFather</code>, paste the token, tap <strong>"Cerca chat"</strong>, send <code>/stato</code> from your private chat or family group, tap the discovered chat and press <strong>"Salva configurazione"</strong>). Supported commands: <code>/apri</code> (<code>/open</code>), <code>/chiudi</code> (<code>/close</code>), <code>/stop</code>, <code>/pedonale</code> (<code>/pedestrian</code>), <code>/stato</code> (<code>/status</code>). Optional alerts: travel timeout, photocell trigger, gate not closed for X minutes, and state changes.</li>
+</ul>
+
+<!-- ====================================================================== -->
+<h2 id="sec10" class="page-break">10. STATUS LED, ESP CONF Button and Factory Reset</h2>
+
+<h3>Reading the green <code>STATUS</code> LED (top-right corner)</h3>
+<table>
+  <thead>
+    <tr><th style="width:36%">STATUS LED pattern</th><th>Meaning</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Very fast blink</strong> (50/50 ms)</td><td><strong>Factory reset in progress</strong> (<code>ESP CONF</code> held 15 s): erasing saved data and rebooting.</td></tr>
+    <tr><td><strong>Double heartbeat</strong> (two quick pulses every 1.2 s)</td><td><strong>Gate active</strong> (moving, pre-flashing, or paused by a photocell).</td></tr>
+    <tr><td><strong>Solid ON with short blink OFF every 2 s</strong></td><td><strong>Setup Wi-Fi AP <code>espgate-xxxxxx</code> is active</strong>: ready for smartphone connection.</td></tr>
+    <tr><td><strong>Slow blink</strong> (0.5 s on / 0.5 s off)</td><td><strong>Not connected to home Wi-Fi</strong> (attempting to reconnect).</td></tr>
+    <tr><td><strong>Solid ON</strong></td><td><strong>All OK:</strong> gate idle and connected to home Wi-Fi.</td></tr>
+  </tbody>
+</table>
+
+<h3>On-board buttons</h3>
+<table>
+  <thead>
+    <tr><th style="width:24%">Button</th><th>Function</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>ESP CONF</code></td><td>• <strong>Hold for 5 seconds:</strong> turns on the <code>espgate-xxxxxx</code> setup Wi-Fi for 10 minutes (keeps home Wi-Fi and settings intact) so you can reconfigure from your phone next to the gate.<br>• <strong>Hold for 15 seconds</strong> (<em>gate stopped only</em>): <strong>Factory Reset!</strong> Erases home Wi-Fi, all gate settings and Telegram config, then reboots with the <code>espgate-xxxxxx</code> AP active.</td></tr>
+    <tr><td><code>RADIO LEARN</code></td><td>Pair (~1 s) or wipe (~3 s) 433 MHz remotes (see Section 6).</td></tr>
+    <tr><td><code>FLASH</code> / <code>RESET</code></td><td>Service/UART firmware flashing only: <strong>do not press during normal use</strong>.</td></tr>
+  </tbody>
+</table>
+
+<!-- ====================================================================== -->
+<h2 id="sec11">11. Quick Troubleshooting</h2>
+
+<table>
+  <thead>
+    <tr><th style="width:28%">Symptom</th><th style="width:32%">Most likely cause</th><th>Immediate fix</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Board completely dead</strong> (no LEDs on)</td>
+      <td>No 230 V on <code>J1</code> or fuse <code>FH1</code> blown.</td>
+      <td>Cut power, verify 230 V across <code>J1 (L–N)</code> and check fuse <code>FH1</code> (500 mA).</td>
+    </tr>
+    <tr>
+      <td><strong>Relay LEDs light up but motor does not turn</strong></td>
+      <td>Fuse <code>FH3</code> blown, motor capacitor missing, or (2 leaves) missing <code>N → COM</code> jumper on <code>J3</code>.</td>
+      <td>Cut power, check <code>FH3</code> (5 A), verify run capacitor across <code>DIR1</code>–<code>DIR2</code> and ensure motor neutral is on <code>NM</code> (not <code>N</code>!).</td>
+    </tr>
+    <tr>
+      <td><strong>Opens, but NEVER closes</strong> (ignores Close command)</td>
+      <td>A photocell is blocked/misaligned, or an unwired <code>J6-1</code> / <code>J6-2</code> input is still enabled in the web UI.</td>
+      <td>Check LEDs <code>P1</code> and <code>P2</code> (bottom-right): an <strong>ON</strong> LED means open beam. Align photocell, check <code>FH4</code> (500 mA), or if not installed set it to <em>Disabilitata</em> (Disabled) in the web UI.</td>
+    </tr>
+    <tr>
+      <td><strong>Opens instead of closing</strong> (or vice versa)</td>
+      <td><code>DIR1</code>/<code>DIR2</code> polarity reversed relative to motor wiring.</td>
+      <td>With gate stopped, open web UI → <em>Tipologia e Cablaggio</em> → flip <strong>Uscite DIR</strong> and save. (If only one leaf of a 2-leaf gate is reversed, swap <code>DIR1</code>/<code>DIR2</code> on that motor only.)</td>
+    </tr>
+    <tr>
+      <td><strong>Does not stop at limit</strong> (or limits swapped)</td>
+      <td>Limit inputs 1 and 2 swapped, or limit switches wired NO instead of NC.</td>
+      <td>Test LEDs <code>LS1</code>/<code>LS2</code> by pressing limits by hand (must light ON when pressed). If swapped, flip <strong>Ingressi finecorsa</strong> in the web UI.</td>
+    </tr>
+    <tr>
+      <td><strong>Beacon flashes for 3 s before motor moves</strong></td>
+      <td>Normal <strong>safety pre-flash</strong> (default 3 s).</td>
+      <td>Expected behavior. Adjust or set to 0 s under <em>Pre-lampeggio</em> in the web UI if desired.</td>
+    </tr>
+    <tr>
+      <td><strong>Waits 2 seconds stopped when reversing</strong></td>
+      <td>Mandatory relay &amp; motor safety interlock.</td>
+      <td>Expected behavior (minimum 2 s): protects gears, capacitor and relay contacts.</td>
+    </tr>
+    <tr>
+      <td><strong>Gate stopped auto-closing</strong></td>
+      <td>A travel timeout occurred (obstruction or failed limit switch).</td>
+      <td>For safety, auto-close suspends after a timeout: check that the gate moves freely and send a manual command to re-arm it.</td>
+    </tr>
+    <tr>
+      <td><strong>Phone cannot open <code>192.168.4.1</code></strong></td>
+      <td>Phone is routing traffic over 4G/5G mobile data instead of <code>espgate-xxxxxx</code>.</td>
+      <td>Temporarily turn off <strong>mobile data</strong> on your phone, confirm Wi-Fi is on <code>espgate-xxxxxx</code>, and reload <code>http://192.168.4.1</code>.</td>
+    </tr>
+    <tr>
+      <td><strong>Wrong home Wi-Fi password entered</strong></td>
+      <td>Board cannot connect (or router is 5 GHz instead of 2.4 GHz).</td>
+      <td>Wait 90 seconds (or hold <code>ESP CONF</code> for 5 s): <code>espgate-xxxxxx</code> returns so you can re-enter credentials.</td>
+    </tr>
+    <tr>
+      <td><strong>Photocells have no power</strong></td>
+      <td>Fuse <code>FH4</code> blown or short circuit on 24 V cable.</td>
+      <td>Cut power, unplug <code>J5</code>, check cable for shorts, replace <code>FH4</code> (500 mA) and reconnect.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p style="margin-top:26px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut);text-align:center">
+  ESPGate v1.0 — Installer Manual · Keep a printed copy near the gate electrical enclosure.
+</p>
+
+</div>
+</body>
+</html>
